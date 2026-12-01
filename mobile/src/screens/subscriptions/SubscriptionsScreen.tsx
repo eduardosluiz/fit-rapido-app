@@ -11,7 +11,7 @@ import {
   Linking,
   AppState,
 } from 'react-native';
-import Purchases, { PurchasesStoreProduct } from 'react-native-purchases';
+import Purchases, { PurchasesPackage } from 'react-native-purchases';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -22,6 +22,7 @@ import { colors, fonts } from '../../theme'; // Importar do tema se disponível,
 import { mobileSpacing } from '../../constants/colors';
 import BackButton from '../../components/BackButton';
 import { configurePurchases } from '../../services/purchases';
+import { PaymentMode, packagesForSubscriptions, paymentChoices, renewalText, sameQuote } from '../../services/subscriptionOptions';
 
 // Se os imports acima falharem devido ao caminho, usaremos os backups manuais abaixo
 
@@ -137,7 +138,8 @@ export default function SubscriptionsScreen() {
     tier: string;
     expiresAt: Date | null;
   } | null>(null);
-  const [storeProducts, setStoreProducts] = useState<Record<string, PurchasesStoreProduct>>({});
+  const [storePackages, setStorePackages] = useState<PurchasesPackage[]>([]);
+  const [paymentMode, setPaymentMode] = useState<PaymentMode>('upfront');
 
   useEffect(() => {
     loadData();
@@ -162,17 +164,7 @@ export default function SubscriptionsScreen() {
       if (Platform.OS !== 'web' && await configurePurchases()) {
         try {
           const offerings = await Purchases.getOfferings();
-          const products = offerings.current?.availablePackages.reduce<Record<string, PurchasesStoreProduct>>(
-            (result, item) => {
-              result[item.product.identifier] = item.product;
-              if (Platform.OS === 'android') {
-                result[item.product.identifier.split(':')[0]] = item.product;
-              }
-              return result;
-            },
-            {},
-          ) || {};
-          setStoreProducts(products);
+          setStorePackages(packagesForSubscriptions(offerings));
         } catch (error) {
           console.warn('Produtos da loja ainda não disponíveis:', error);
         }
@@ -209,21 +201,21 @@ export default function SubscriptionsScreen() {
       await Purchases.logIn(user.id);
       const offerings = await Purchases.getOfferings();
       
-      if (offerings.current && offerings.current.availablePackages.length !== 0) {
-        // Encontra o pacote pelo identifier do RevenueCat
-        const packageToBuy = offerings.current.availablePackages.find(p =>
-          p.identifier === productId || p.product.identifier === productId ||
-          (Platform.OS === 'android' && p.product.identifier.split(':')[0] === productId)
-        );
-        
-        if (!packageToBuy) {
-           Alert.alert('Produto não encontrado', `O plano ${productId} ainda não foi configurado nas lojas.`);
-           setLoading(false);
-           return;
-        }
+      const months = plans.find(p => p.tier === planTier)?.periodos.find(p => p.periodo === periodo)?.meses;
+      if (!months) throw new Error('Selecione novamente o período.');
+      const displayed = paymentChoices(storePackages, productId, months, Platform.OS).find(c => c.mode === paymentMode);
+      const freshPackages = packagesForSubscriptions(offerings);
+      const choice = paymentChoices(freshPackages, productId, months, Platform.OS).find(c => c.mode === paymentMode);
+      if (!displayed || !choice || !sameQuote(displayed, choice)) {
+        setStorePackages(freshPackages);
+        Alert.alert('Opções atualizadas', 'A disponibilidade ou o preço mudou. Confira os valores e selecione novamente antes de comprar.');
+        return;
+      }
+      {
+        const { customerInfo } = choice.option
+          ? await Purchases.purchaseSubscriptionOption(choice.option)
+          : await Purchases.purchasePackage(choice.package);
 
-        const { customerInfo } = await Purchases.purchasePackage(packageToBuy);
-        
         const hasPremium = Boolean(
           customerInfo.entitlements.active.premium ||
           customerInfo.entitlements.active.premium_fit
@@ -239,8 +231,6 @@ export default function SubscriptionsScreen() {
           }
           Alert.alert('Sucesso!', 'Sua assinatura foi ativada com sucesso. Aproveite o Fit & Rápido Premium!');
         }
-      } else {
-         Alert.alert('Indisponível', 'Nenhum plano disponível para compra no momento. Configure o painel do RevenueCat.');
       }
     } catch (error: any) {
       if (!error.userCancelled) {
@@ -419,6 +409,10 @@ export default function SubscriptionsScreen() {
           {[...plans].sort((a, b) => Number(b.tier === recommendedTier) - Number(a.tier === recommendedTier)).map((plan) => {
             const isCurrentPlan = subscriptionStatus?.tier === plan.tier && subscriptionStatus?.active;
             const isPremiumFit = plan.tier === 'premium_fit';
+            const selectedMonths = plan.periodos.find(p => p.periodo === selectedPeriod)?.meses || 1;
+            const selectedChoice = selectedPlan === plan.tier
+              ? paymentChoices(storePackages, `${plan.tier}_${selectedPeriod}`, selectedMonths, Platform.OS).find(c => c.mode === paymentMode)
+              : undefined;
 
             return (
               <View
@@ -470,22 +464,20 @@ export default function SubscriptionsScreen() {
                   {plan.periodos.map((periodo) => {
                     const isSelected = selectedPlan === plan.tier && selectedPeriod === periodo.periodo;
                     const productId = `${plan.tier}_${periodo.periodo}`;
-                    const storeProduct = storeProducts[productId];
-                    const baseMonthlyProduct = storeProducts[`${plan.tier}_monthly`];
-                    const discountPercent = storeProduct && baseMonthlyProduct
-                      ? Math.max(0, Math.round(
-                        ((baseMonthlyProduct.price * periodo.meses - storeProduct.price) /
-                          (baseMonthlyProduct.price * periodo.meses)) * 100,
-                      ))
-                      : periodo.descontoPercentual;
+                    const choices = paymentChoices(storePackages, productId, periodo.meses, Platform.OS);
+                    const upfront = choices.find(c => c.mode === 'upfront');
+                    const baseMonthly = paymentChoices(storePackages, `${plan.tier}_monthly`, 1, Platform.OS)[0];
+                    const discountPercent = upfront && baseMonthly && upfront.currency === baseMonthly.currency
+                      ? Math.max(0, Math.round((1 - upfront.total / (baseMonthly.price * periodo.meses)) * 100))
+                      : Platform.OS === 'web' ? periodo.descontoPercentual : 0;
                     const hasDiscount = discountPercent > 0;
-                    const savings = storeProduct && baseMonthlyProduct
-                      ? baseMonthlyProduct.price * periodo.meses - storeProduct.price
-                      : plan.periodos[0].precoMensal * periodo.meses - periodo.precoTotal;
+                    const savings = upfront && baseMonthly
+                      ? baseMonthly.price * periodo.meses - upfront.total
+                      : (plan.periodos.find(p => p.meses === 1)?.precoMensal || 0) * periodo.meses - periodo.precoTotal;
 
                     return (
+                      <View key={periodo.periodo}>
                       <TouchableOpacity
-                        key={periodo.periodo}
                         style={[
                           styles.periodoCard,
                           isSelected && styles.periodoCardSelected,
@@ -493,6 +485,7 @@ export default function SubscriptionsScreen() {
                         onPress={() => {
                           setSelectedPlan(plan.tier);
                           setSelectedPeriod(periodo.periodo);
+                          setPaymentMode(choices[0]?.mode || 'upfront');
                         }}
                       >
                         <View style={styles.periodoHeader}>
@@ -515,22 +508,49 @@ export default function SubscriptionsScreen() {
                         <View style={styles.periodoPriceContainer}>
                           <View>
                             <Text style={styles.periodoTotalPrice}>
-                              {storeProduct?.priceString || formatPrice(periodo.precoTotal)}
+                              {upfront?.totalString || (Platform.OS === 'web' ? formatPrice(periodo.precoTotal) : choices.length ? 'Pagamento parcelado disponível' : 'Indisponível na loja')}
                             </Text>
                             <Text style={styles.periodoTotalLabel}>
-                              {periodo.meses === 1 ? 'Cobrado a cada mês' : `Cobrado a cada ${periodo.meses} meses`}
+                              {upfront || Platform.OS === 'web'
+                                ? (periodo.meses === 1 ? 'Cobrado a cada mês' : `À vista · cobrado a cada ${periodo.meses} meses`)
+                                : choices.length ? 'Selecione para ver as parcelas e o total' : 'Tente novamente mais tarde'}
                             </Text>
                           </View>
 
                         </View>
-                        {hasDiscount && (
+                        {hasDiscount && savings > 0 && (
                           <Text style={styles.economiaText}>
-                            Economize {storeProduct
-                              ? formatStorePrice(savings, storeProduct.currencyCode)
+                            Economize {upfront
+                              ? formatStorePrice(savings, upfront.currency)
                               : formatPrice(savings)}
                           </Text>
                         )}
                       </TouchableOpacity>
+                      {isSelected && choices.length > 0 && (
+                        <View style={styles.paymentOptions}>
+                          <Text style={styles.periodosTitle}>Forma de pagamento</Text>
+                          {choices.map(choice => (
+                            <TouchableOpacity key={choice.mode}
+                              accessibilityRole="radio" accessibilityState={{ checked: paymentMode === choice.mode }}
+                              accessibilityLabel={choice.mode === 'upfront' ? 'Pagamento à vista' : 'Pagamento parcelado'}
+                              style={[styles.paymentOption, paymentMode === choice.mode && styles.paymentOptionSelected]}
+                              onPress={() => setPaymentMode(choice.mode)}>
+                              <Text style={styles.paymentTitle}>
+                                {choice.mode === 'upfront'
+                                  ? (periodo.meses === 1 ? 'Mensal' : 'À vista')
+                                  : `${choice.payments} pagamentos mensais`}
+                              </Text>
+                              <Text style={styles.paymentPrice}>
+                                {choice.mode === 'upfront' ? choice.totalString : `${choice.payments} × ${choice.priceString}`}
+                              </Text>
+                              {choice.mode === 'installments' && <Text style={styles.paymentTerms}>Total do compromisso: {choice.totalString}</Text>}
+                              <Text style={styles.paymentTerms}>{renewalText(choice, periodo.meses)}</Text>
+                              {choice.mode === 'installments' && <Text style={styles.paymentTerms}>Cancelar a renovação não elimina os pagamentos restantes do compromisso vigente.</Text>}
+                            </TouchableOpacity>
+                          ))}
+                        </View>
+                      )}
+                      </View>
                     );
                   })}
                 </View>
@@ -541,7 +561,7 @@ export default function SubscriptionsScreen() {
                     styles.subscribeButtonContainer,
                     isCurrentPlan && styles.subscribeButtonCurrent,
                     (!selectedPlan || selectedPlan !== plan.tier || !selectedPeriod) && styles.subscribeButtonDisabled,
-                    loading && styles.subscribeButtonDisabled,
+                    (loading || (Platform.OS !== 'web' && !selectedChoice)) && styles.subscribeButtonDisabled,
                   ]}
                   onPress={() => {
                     if (selectedPlan === plan.tier && selectedPeriod) {
@@ -550,7 +570,7 @@ export default function SubscriptionsScreen() {
                       Alert.alert('Atenção', 'Selecione um período antes de assinar.');
                     }
                   }}
-                  disabled={loading || isCurrentPlan || !selectedPlan || selectedPlan !== plan.tier || !selectedPeriod}
+                  disabled={loading || isCurrentPlan || !selectedPlan || selectedPlan !== plan.tier || !selectedPeriod || (Platform.OS !== 'web' && !selectedChoice)}
                 >
                   {isCurrentPlan ? (
                     <View style={[styles.subscribeButton, styles.subscribeButtonCurrent]}>
@@ -566,7 +586,7 @@ export default function SubscriptionsScreen() {
                       {loading ? (
                         <ActivityIndicator color="#fff" />
                       ) : (
-                        <Text style={styles.subscribeButtonText}>Assinar agora</Text>
+                        <Text style={styles.subscribeButtonText}>{selectedChoice ? (paymentMode === 'installments' ? `Assinar em ${selectedChoice.payments} pagamentos` : 'Assinar agora') : Platform.OS === 'web' ? 'Visualização dos planos' : 'Selecione uma opção disponível'}</Text>
                       )}
                     </LinearGradient>
                   )}
@@ -583,7 +603,7 @@ export default function SubscriptionsScreen() {
             <View style={styles.footerIcon}>
               <Ionicons name="card-outline" size={15} color="#d5a43d" />
             </View>
-            <Text style={styles.footerText}>As assinaturas são renovadas automaticamente. Cancele quando quiser nas configurações da loja.</Text>
+            <Text style={styles.footerText}>As assinaturas são renovadas automaticamente. Você pode cancelar a renovação nas configurações da loja. Nos planos parcelados, permanecem os pagamentos do compromisso vigente.</Text>
           </View>
           <View style={styles.footerItem}>
             <View style={styles.footerIcon}>
@@ -650,6 +670,12 @@ export default function SubscriptionsScreen() {
 }
 
 const styles = StyleSheet.create({
+  paymentOptions: { marginBottom: 16, gap: 10 },
+  paymentOption: { padding: 16, borderRadius: 14, borderWidth: 1, borderColor: '#555', backgroundColor: '#202020' },
+  paymentOptionSelected: { borderColor: '#FFD26F', backgroundColor: '#302919' },
+  paymentTitle: { color: '#fff', fontSize: 14, fontFamily: fonts.body },
+  paymentPrice: { color: '#FFD26F', fontSize: 20, marginVertical: 8, fontFamily: fonts.body },
+  paymentTerms: { color: '#ddd', fontSize: 12, lineHeight: 18, marginTop: 4, fontFamily: fonts.body },
   container: {
     flex: 1,
     backgroundColor: '#0a0a0a',

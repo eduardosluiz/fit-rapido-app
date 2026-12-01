@@ -1,4 +1,4 @@
-import Purchases, { LOG_LEVEL } from 'react-native-purchases';
+import Purchases, { LOG_LEVEL, STOREKIT_VERSION } from 'react-native-purchases';
 import { Platform } from 'react-native';
 
 export const REVENUECAT_API_KEYS = {
@@ -25,7 +25,7 @@ export const configurePurchases = async (): Promise<boolean> => {
   }
 
   Purchases.setLogLevel(__DEV__ ? LOG_LEVEL.DEBUG : LOG_LEVEL.INFO);
-  Purchases.configure({ apiKey });
+  Purchases.configure({ apiKey, ...(platform === 'ios' ? { storeKitVersion: STOREKIT_VERSION.STOREKIT_2 } : {}) });
   configuredPlatform = platform;
 
   return true;

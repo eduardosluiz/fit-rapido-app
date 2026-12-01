@@ -1,3 +1,4 @@
+import AppBackground from '../components/AppBackground';
 import type { NavigationState } from '@react-navigation/native';
 import React from 'react';
 import { View, ActivityIndicator } from 'react-native';
@@ -127,8 +128,8 @@ function ReceitasStack() {
 }
 
 // Stack Navigator para Treinos (inclui lista e detalhes)
+const TreinosStackNav = createNativeStackNavigator();
 function TreinosStack() {
-  const TreinosStackNav = createNativeStackNavigator();
   return (
     <TreinosStackNav.Navigator
       initialRouteName="TreinosList"
@@ -324,9 +325,9 @@ export default function Navigation() {
 
   if (loading) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#0f0f0f' }}>
+      <AppBackground><View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
         <ActivityIndicator size="large" color="#c8921a" />
-      </View>
+      </View></AppBackground>
     );
   }
 

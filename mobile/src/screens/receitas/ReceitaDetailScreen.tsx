@@ -1,5 +1,5 @@
 import ZoomableContent from '../../components/ZoomableContent';
-import React, { useState, useEffect, useLayoutEffect } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -43,6 +43,20 @@ export default function ReceitaDetailScreen() {
   const [ingredientesReceita, setIngredientesReceita] = useState<any[]>([]);
   const [substituicoes, setSubstituicoes] = useState<any[]>([]);
   const [macrosModificados, setMacrosModificados] = useState<any>(null);
+  const simulationRequest = useRef(0);
+  const lastSwaps = useRef<Record<string, string>>({});
+  const [nutritionNotice, setNutritionNotice] = useState('');
+  const [needsClarification, setNeedsClarification] = useState(false);
+  const [clarification, setClarification] = useState('');
+  useEffect(() => {
+    simulationRequest.current++;
+    lastSwaps.current = {};
+    setMacrosModificados(null);
+    setNutritionNotice('');
+    setNeedsClarification(false);
+    setClarification('');
+    return () => { simulationRequest.current++; };
+  }, [receitaId]);
   const [loadingMacros, setLoadingMacros] = useState(false);
   const [selectedIngrediente, setSelectedIngrediente] = useState<any>(null);
   const [ingredientesDisponiveis, setIngredientesDisponiveis] = useState<any[]>([]);
@@ -185,9 +199,6 @@ export default function ReceitaDetailScreen() {
     try {
       setLoading(true);
       const data = await api.getReceita(receitaId);
-      console.log('📱 Receita carregada no mobile:', JSON.stringify(data, null, 2));
-      console.log('📱 Substituições recebidas:', JSON.stringify(data.substituicoes_ingredientes, null, 2));
-      console.log('📱 Informações nutricionais:', data.informacoes_nutricionais);
       setReceita(data);
     } catch (error) {
       console.error('Erro ao carregar receita:', error);
@@ -314,217 +325,54 @@ export default function ReceitaDetailScreen() {
   };
   
   const calcularMacros = async () => {
+    const request = ++simulationRequest.current;
     try {
-      setLoadingMacros(true);
-      const macros = await api.calcularMacrosComSubstituicao(receitaId);
-      setMacrosModificados(macros);
-    } catch (error) {
-      console.error('Erro ao calcular macros:', error);
-    } finally {
-      setLoadingMacros(false);
-    }
-  };
-  
-  // Extrair quantidade do texto do ingrediente (ex: "200g de chocolate" -> 200)
-  const extrairQuantidade = (textoIngrediente: string): number => {
-    // Tentar encontrar números seguidos de unidades comuns
-    const padroes = [
-      /(\d+(?:[.,]\d+)?)\s*(?:g|gramas?|kg|quilos?)/i, // gramas
-      /(\d+(?:[.,]\d+)?)\s*(?:ml|mililitros?|l|litros?)/i, // líquidos
-      /(\d+(?:[.,]\d+)?)\s*(?:xícara|xicara|colher|colheres)/i, // medidas caseiras
-      /(\d+(?:[.,]\d+)?)\s*(?:unidade|unidades?)/i, // unidades
-      /(\d+(?:[.,]\d+)?)/, // qualquer número
-    ];
-
-    for (const padrao of padroes) {
-      const match = textoIngrediente.match(padrao);
-      if (match) {
-        const valor = parseFloat(match[1].replace(',', '.'));
-        // Se for xícara ou colher, converter para gramas aproximados
-        if (padrao.source.includes('xícara') || padrao.source.includes('xicara')) {
-          return valor * 120; // 1 xícara ≈ 120g (aproximado)
+      const saved = await api.getSubstituicoes(receitaId);
+      if (request !== simulationRequest.current) return;
+      const swaps: Record<string, string> = {};
+      for (const sub of saved) {
+        const link = ingredientesReceita.find((item: any) => item.ingrediente_id === sub.ingrediente_original_id);
+        const text = link?.ingrediente_texto;
+        if (!text || !receita?.ingredientes.includes(text) || !sub.ingrediente_substituto?.nome) {
+          setMacrosModificados(null);
+          setNutritionNotice('Não foi possível identificar todos os ingredientes das substituições salvas. Os valores são da receita original.');
+          return;
         }
-        if (padrao.source.includes('colher')) {
-          return valor * 15; // 1 colher de sopa ≈ 15g (aproximado)
-        }
-        return valor;
+        if (!(text in swaps)) swaps[text] = String(sub.quantidade) + ' ' + sub.unidade + ' de ' + sub.ingrediente_substituto.nome;
       }
+      await calcularMacrosComSubstituicoes(swaps);
+    } catch {
+      if (request !== simulationRequest.current) return;
+      setMacrosModificados(null);
+      setNutritionNotice('Não foi possível recalcular as substituições salvas. Os valores são da receita original.');
     }
-
-    // Se não encontrar, usar quantidade padrão baseada no tipo de ingrediente
-    // Para ingredientes comuns, usar 100g como padrão
-    return 100;
   };
 
   // Calcular macros baseado nas substituições simples (substituições pré-configuradas)
-  const calcularMacrosComSubstituicoes = async (substituicoesAtuais: Record<string, string>) => {
-    console.log('🧮 Iniciando cálculo de macros com substituições:', substituicoesAtuais);
-    
-    if (!receita || Object.keys(substituicoesAtuais).length === 0) {
-      console.log('⚠️ Sem receita ou sem substituições, limpando macros modificados');
-      setMacrosModificados(null);
-      return;
-    }
-    
+  const calcularMacrosComSubstituicoes = async (trocas: Record<string, string>, esclarecimento?: string) => {
+    const request = ++simulationRequest.current;
+    lastSwaps.current = trocas;
+    setMacrosModificados(null);
+    setNeedsClarification(false);
+    setNutritionNotice('');
+    if (!receita || !Object.keys(trocas).length) { setLoadingMacros(false); return; }
+    setLoadingMacros(true);
     try {
-      setLoadingMacros(true);
-      
-      // Se houver substituições da API (premium), usar ela
-      if (isPremiumFit && substituicoes.length > 0) {
-        console.log('💎 Usando cálculo premium');
-        await calcularMacros();
-        return;
-      }
-
-      // Para substituições simples, buscar ingredientes similares e calcular diferença
-      const getBaseValue = (val: any) => {
-        if (!val) return 0;
-        const strVal = String(val).replace(',', '.');
-        // Se for um intervalo (ex: 180-220), pegar o primeiro número
-        const match = strVal.match(/(\d+(?:\.\d+)?)/);
-        return match ? parseFloat(match[1]) : 0;
-      };
-
-      const macrosOriginal = {
-        calorias: getBaseValue(receita.calorias),
-        proteinas: getBaseValue(receita.proteinas),
-        carboidratos: getBaseValue(receita.carboidratos),
-        gorduras: getBaseValue(receita.gorduras),
-        fibras: getBaseValue(receita.fibras),
-      };
-
-      console.log('📊 Macros originais:', macrosOriginal);
-
-      const macrosModificado = { ...macrosOriginal };
-
-      // Para cada substituição, buscar o ingrediente similar e calcular diferença
-      for (const [ingredienteOriginalTexto, ingredienteSubstitutoTexto] of Object.entries(substituicoesAtuais)) {
-        console.log(`\n🔄 Processando substituição:`);
-        console.log(`   Original: "${ingredienteOriginalTexto}"`);
-        console.log(`   Substituto: "${ingredienteSubstitutoTexto}"`);
-        
-        try {
-          // Buscar ingrediente substituto similar
-          console.log(`🔍 Buscando ingrediente substituto: "${ingredienteSubstitutoTexto}"`);
-          const ingredienteSubstituto = await api.buscarIngredienteSimilar(ingredienteSubstitutoTexto);
-          
-          if (ingredienteSubstituto) {
-            console.log('✅ Ingrediente substituto encontrado:', ingredienteSubstituto);
-            
-            // Extrair quantidade do ingrediente original
-            const quantidadeOriginal = extrairQuantidade(ingredienteOriginalTexto);
-            console.log(`📏 Quantidade extraída do original: ${quantidadeOriginal}g`);
-            
-            // Buscar também o ingrediente original se possível
-            console.log(`🔍 Buscando ingrediente original: "${ingredienteOriginalTexto}"`);
-            let ingredienteOriginal = await api.buscarIngredienteSimilar(ingredienteOriginalTexto);
-            
-            if (ingredienteOriginal) {
-              console.log('✅ Ingrediente original encontrado:', ingredienteOriginal);
-              
-              // Calcular diferença nutricional
-              const unidadeBase = 100; // gramas (padrão)
-              const fatorOriginal = quantidadeOriginal / unidadeBase;
-              const fatorSubstituto = quantidadeOriginal / unidadeBase; // mesma quantidade
-
-              console.log(`📐 Fator de cálculo: ${fatorOriginal} (quantidade: ${quantidadeOriginal}g / unidade base: ${unidadeBase}g)`);
-
-              // Subtrair valores do original
-              const calOriginal = Number(ingredienteOriginal.calorias) * fatorOriginal;
-              const protOriginal = Number(ingredienteOriginal.proteinas) * fatorOriginal;
-              const carbOriginal = Number(ingredienteOriginal.carboidratos) * fatorOriginal;
-              const gordOriginal = Number(ingredienteOriginal.gorduras) * fatorOriginal;
-              
-              console.log(`➖ Subtraindo do original: Cal=${calOriginal.toFixed(2)}, Prot=${protOriginal.toFixed(2)}, Carb=${carbOriginal.toFixed(2)}, Gord=${gordOriginal.toFixed(2)}`);
-              
-              macrosModificado.calorias -= calOriginal;
-              macrosModificado.proteinas -= protOriginal;
-              macrosModificado.carboidratos -= carbOriginal;
-              macrosModificado.gorduras -= gordOriginal;
-              if (ingredienteOriginal.fibras) {
-                macrosModificado.fibras -= Number(ingredienteOriginal.fibras) * fatorOriginal;
-              }
-
-              // Adicionar valores do substituto
-              const calSubstituto = Number(ingredienteSubstituto.calorias) * fatorSubstituto;
-              const protSubstituto = Number(ingredienteSubstituto.proteinas) * fatorSubstituto;
-              const carbSubstituto = Number(ingredienteSubstituto.carboidratos) * fatorSubstituto;
-              const gordSubstituto = Number(ingredienteSubstituto.gorduras) * fatorSubstituto;
-              
-              console.log(`➕ Adicionando do substituto: Cal=${calSubstituto.toFixed(2)}, Prot=${protSubstituto.toFixed(2)}, Carb=${carbSubstituto.toFixed(2)}, Gord=${gordSubstituto.toFixed(2)}`);
-              
-              macrosModificado.calorias += calSubstituto;
-              macrosModificado.proteinas += protSubstituto;
-              macrosModificado.carboidratos += carbSubstituto;
-              macrosModificado.gorduras += gordSubstituto;
-              if (ingredienteSubstituto.fibras) {
-                macrosModificado.fibras += Number(ingredienteSubstituto.fibras) * fatorSubstituto;
-              }
-            } else {
-              console.log('⚠️ Ingrediente original não encontrado, apenas adicionando substituto');
-              
-              // Se não encontrar o original, apenas adicionar o substituto
-              // (assumindo que está substituindo uma quantidade padrão)
-              const quantidadePadrao = extrairQuantidade(ingredienteOriginalTexto);
-              const fator = quantidadePadrao / 100; // unidade base é 100g
-
-              console.log(`📐 Fator de cálculo (sem original): ${fator} (quantidade: ${quantidadePadrao}g / 100g)`);
-              
-              const calSubstituto = Number(ingredienteSubstituto.calorias) * fator;
-              const protSubstituto = Number(ingredienteSubstituto.proteinas) * fator;
-              const carbSubstituto = Number(ingredienteSubstituto.carboidratos) * fator;
-              const gordSubstituto = Number(ingredienteSubstituto.gorduras) * fator;
-              
-              console.log(`➕ Adicionando do substituto: Cal=${calSubstituto.toFixed(2)}, Prot=${protSubstituto.toFixed(2)}, Carb=${carbSubstituto.toFixed(2)}, Gord=${gordSubstituto.toFixed(2)}`);
-
-              macrosModificado.calorias += calSubstituto;
-              macrosModificado.proteinas += protSubstituto;
-              macrosModificado.carboidratos += carbSubstituto;
-              macrosModificado.gorduras += gordSubstituto;
-              if (ingredienteSubstituto.fibras) {
-                macrosModificado.fibras += Number(ingredienteSubstituto.fibras) * fator;
-              }
-            }
-          } else {
-            console.log(`❌ Ingrediente substituto "${ingredienteSubstitutoTexto}" não encontrado na tabela`);
-          }
-        } catch (error) {
-          console.error(`❌ Erro ao buscar ingrediente substituto "${ingredienteSubstitutoTexto}":`, error);
-          // Continuar com outras substituições mesmo se uma falhar
-        }
-      }
-
-      // Garantir valores não negativos
-      macrosModificado.calorias = Math.max(0, macrosModificado.calorias);
-      macrosModificado.proteinas = Math.max(0, macrosModificado.proteinas);
-      macrosModificado.carboidratos = Math.max(0, macrosModificado.carboidratos);
-      macrosModificado.gorduras = Math.max(0, macrosModificado.gorduras);
-      macrosModificado.fibras = Math.max(0, macrosModificado.fibras);
-
-      console.log('\n📊 Macros finais calculados:');
-      console.log('   Original:', macrosOriginal);
-      console.log('   Modificado:', macrosModificado);
-      console.log('   Diferença:', {
-        calorias: (macrosModificado.calorias - macrosOriginal.calorias).toFixed(2),
-        proteinas: (macrosModificado.proteinas - macrosOriginal.proteinas).toFixed(2),
-        carboidratos: (macrosModificado.carboidratos - macrosOriginal.carboidratos).toFixed(2),
-        gorduras: (macrosModificado.gorduras - macrosOriginal.gorduras).toFixed(2),
-      });
-
-      setMacrosModificados({
-        macrosOriginal,
-        macrosModificado,
-        substituicoes: substituicoesAtuais,
-      });
-      
-      console.log('✅ Macros atualizados no estado');
-    } catch (error) {
-      console.error('❌ Erro ao calcular macros com substituições:', error);
+      const selected = Object.entries(trocas).map(([original, substituto]) => ({
+        indice: receita.ingredientes.indexOf(original), substituto,
+      }));
+      const result = await api.simularNutricao(receitaId, selected, esclarecimento);
+      if (request !== simulationRequest.current) return;
+      setNutritionNotice([result.mensagem, ...(result.premissas || [])].filter(Boolean).join('\n'));
+      setNeedsClarification(result.status === 'esclarecer');
+      if (result.status === 'ok') setMacrosModificados(result);
+    } catch {
+      if (request === simulationRequest.current) setNutritionNotice('Não foi possível recalcular. Os valores exibidos são da receita original.');
     } finally {
-      setLoadingMacros(false);
+      if (request === simulationRequest.current) setLoadingMacros(false);
     }
   };
-  
+
   const buscarIngredientes = async () => {
     try {
       setLoadingIngredientes(true);
@@ -952,6 +800,15 @@ export default function ReceitaDetailScreen() {
               </View>
             ) : null}
             
+            {nutritionNotice ? <View style={styles.informacoesNutricionaisAviso}>
+              <Text style={styles.informacoesNutricionaisAvisoTexto}>{nutritionNotice}</Text>
+              {needsClarification ? <>
+                <TextInput value={clarification} onChangeText={setClarification} placeholder="Informe o tipo e a medida do ingrediente" placeholderTextColor="#aaa" maxLength={1000} style={{ color: '#fff', borderWidth: 1, borderColor: '#aaa', padding: 12, marginVertical: 8 }} />
+                <TouchableOpacity disabled={loadingMacros || !clarification.trim()} onPress={() => calcularMacrosComSubstituicoes(lastSwaps.current, clarification)}>
+                  <Text style={{ color: colors.primary, padding: 8 }}>Recalcular com essas informações</Text>
+                </TouchableOpacity>
+              </> : null}
+            </View> : null}
             {/* Aviso padrão para todas as receitas */}
             <View style={styles.informacoesNutricionaisAviso}>
               <Text style={styles.informacoesNutricionaisAvisoTexto}>

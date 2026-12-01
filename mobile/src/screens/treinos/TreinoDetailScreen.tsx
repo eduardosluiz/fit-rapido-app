@@ -1,6 +1,6 @@
 import ZoomableContent from '../../components/ZoomableContent';
 import { canAccessWorkoutContent } from '../../utils/workoutAccess';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useLayoutEffect } from 'react';
 import {
   View,
   Text,
@@ -21,6 +21,8 @@ import ImageCarousel from '../../components/ImageCarousel';
 import { useAuth } from '../../contexts/AuthContext';
 import colors, { mobileSpacing } from '../../constants/colors';
 import fonts from '../../constants/fonts';
+import BackButton from '../../components/BackButton';
+import { LinearGradient } from 'expo-linear-gradient';
 
 export default function TreinoDetailScreen() {
   const route = useRoute();
@@ -37,8 +39,20 @@ export default function TreinoDetailScreen() {
   const [loadingAvaliacao, setLoadingAvaliacao] = useState(false);
   const [treinoConcluidoHoje, setTreinoConcluidoHoje] = useState(false);
   const [loadingConclusao, setLoadingConclusao] = useState(false);
+  const [previewFailed, setPreviewFailed] = useState(false);
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerBackVisible: false,
+      headerLeft: () => <BackButton onPress={() => {
+        if (navigation.canGoBack()) navigation.goBack();
+        else (navigation as any).navigate('TreinosList');
+      }} />,
+    });
+  }, [navigation]);
 
   useEffect(() => {
+    setPreviewFailed(false);
     loadTreino();
     checkFavorito();
     carregarAvaliacaoUsuario();
@@ -375,18 +389,37 @@ export default function TreinoDetailScreen() {
             <View style={styles.sectionTitleContainer}>
               <View style={styles.sectionTitleRow}>
                 <Ionicons name="videocam" size={18} color={colors.primary} style={{ marginRight: 8 }} />
-                <Text style={styles.sectionTitle}>Vídeo</Text>
+                <Text style={styles.sectionTitle}>Seu treino em vídeo</Text>
               </View>
               <View style={styles.sectionTitleUnderline} />
             </View>
-            <TouchableOpacity style={styles.videoButton} onPress={() => setShowVideoPlayer(true)}>
-              <Text style={styles.videoButtonText}>▶️ Assistir Vídeo</Text>
+            <TouchableOpacity style={styles.videoPreviewCard} activeOpacity={0.9}
+              accessibilityRole="button" accessibilityLabel={`Assistir ao treino ${treino.titulo}`}
+              accessibilityHint="Abre o vídeo com controles de reprodução"
+              onPress={() => setShowVideoPlayer(true)}>
+              <View style={styles.videoPreviewImage}>
+                {!previewFailed && (treino.video_thumbnail_url || treino.imagem_capa_url || treino.imagem_url) ?
+                  <Image source={{ uri: getImageUrl(treino.video_thumbnail_url || treino.imagem_capa_url || treino.imagem_url) }}
+                    style={StyleSheet.absoluteFillObject} resizeMode="cover" onError={() => setPreviewFailed(true)} /> :
+                  <Ionicons name="barbell-outline" size={76} color="#655231" />}
+                <LinearGradient colors={['rgba(0,0,0,0.08)', 'rgba(0,0,0,0.65)']} style={StyleSheet.absoluteFillObject} />
+                <View style={styles.videoPlayCircle}><Ionicons name="play" size={28} color="#17130c" style={{ marginLeft: 3 }} /></View>
+                <View style={styles.videoPreviewBadge}><Ionicons name="play-circle-outline" size={14} color="#f4d78b" />
+                  <Text style={styles.videoPreviewBadgeText}>TREINE NO SEU RITMO</Text></View>
+              </View>
+              <View style={styles.videoPreviewCopy}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.videoPreviewTitle}>Assistir ao treino</Text>
+                  <Text style={styles.videoPreviewDescription}>Acompanhe os movimentos. Pause e repita quando precisar.</Text>
+                </View>
+                <Ionicons name="arrow-forward" size={22} color={colors.primary} />
+              </View>
             </TouchableOpacity>
           </View>
         )}
       </ScrollView>
 
-      {treino && !!treino.video_url && (
+      {showVideoPlayer && treino && !!treino.video_url && (
         <Modal visible={showVideoPlayer} animationType="slide" onRequestClose={() => setShowVideoPlayer(false)}>
           <VideoPlayer videoUrl={treino.video_url} title={treino.titulo} onClose={() => setShowVideoPlayer(false)} />
         </Modal>
@@ -401,6 +434,14 @@ export default function TreinoDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  videoPreviewCard: { borderRadius: 20, overflow: 'hidden', backgroundColor: '#1c1a16', borderWidth: 1, borderColor: '#54442a' },
+  videoPreviewImage: { aspectRatio: 16 / 9, backgroundColor: '#26231d', justifyContent: 'center', alignItems: 'center' },
+  videoPlayCircle: { width: 66, height: 66, borderRadius: 33, backgroundColor: '#e7c273', alignItems: 'center', justifyContent: 'center', borderWidth: 4, borderColor: 'rgba(255,255,255,0.3)' },
+  videoPreviewBadge: { position: 'absolute', left: 16, bottom: 14, flexDirection: 'row', gap: 6, alignItems: 'center' },
+  videoPreviewBadgeText: { color: '#f4d78b', fontFamily: fonts.bodySemiBold, fontSize: 10, letterSpacing: 1 },
+  videoPreviewCopy: { padding: 18, flexDirection: 'row', alignItems: 'center', gap: 14 },
+  videoPreviewTitle: { color: '#f4eddf', fontFamily: fonts.bodySemiBold, fontSize: 16 },
+  videoPreviewDescription: { color: '#bcb5a8', fontFamily: fonts.body, fontSize: 12, lineHeight: 19, marginTop: 6 },
   container: { flex: 1, backgroundColor: colors.background },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   errorText: { color: '#ff4444', fontSize: 16 },

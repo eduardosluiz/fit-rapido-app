@@ -3,6 +3,7 @@ packages:
   - 'admin'
   - 'mobile'
 allowBuilds:
+  ffmpeg-static: true
   '@nestjs/core': true
   bcrypt: true
   sharp: true

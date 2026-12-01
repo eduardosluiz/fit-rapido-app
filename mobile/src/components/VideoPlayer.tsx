@@ -1,17 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  ActivityIndicator,
-  Dimensions,
-  StatusBar,
-  Platform,
-} from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, StatusBar, Platform } from 'react-native';
 import { Video, ResizeMode, AVPlaybackStatus } from 'expo-av';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { API_URL } from '../services/api';
+import { normalizeVideoUrl, videoFailure } from '../utils/videoPlayback';
 
 interface VideoPlayerProps {
   videoUrl: string;
@@ -19,184 +12,109 @@ interface VideoPlayerProps {
   onClose?: () => void;
 }
 
-export default function VideoPlayer({ videoUrl, title, onClose }: VideoPlayerProps) {
+export default function VideoPlayer(props: VideoPlayerProps) {
+  // A new URL gets a fresh player, including loading/error and compatibility state.
+  return <VideoSession key={props.videoUrl} {...props} />;
+}
+
+function VideoSession(props: VideoPlayerProps) {
+  const [attempt, setAttempt] = useState(0);
+  const [compatible, setCompatible] = useState(false);
+  return <PlaybackAttempt key={String(attempt) + ':' + compatible} {...props}
+    compatible={compatible}
+    retry={() => setAttempt(value => value + 1)}
+    tryCompatible={() => setCompatible(true)} />;
+}
+
+function PlaybackAttempt({ videoUrl, title, onClose, compatible, retry, tryCompatible }: VideoPlayerProps & {
+  compatible: boolean; retry: () => void; tryCompatible: () => void;
+}) {
   const videoRef = useRef<Video>(null);
-  const [status, setStatus] = useState<any>({});
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const alive = useRef(true);
+  const presented = useRef(false);
+  const failed = useRef(false);
   const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [playbackRate, setPlaybackRate] = useState(1.0);
-  const [showControls, setShowControls] = useState(true);
+  const [error, setError] = useState<ReturnType<typeof videoFailure> | null>(null);
+  const uri = normalizeVideoUrl(videoUrl, API_URL);
 
   useEffect(() => {
-    // Tenta forçar fullscreen se o status mudar para carregado e ainda não estiver
-    if (status.isLoaded && !isFullscreen && Platform.OS !== 'web') {
-      videoRef.current?.presentFullscreenPlayer();
-      setIsFullscreen(true);
-    }
-  }, [status.isLoaded]);
-
-  useEffect(() => {
-    return () => {
-      // Cleanup ao desmontar
-      if (videoRef.current) {
-        videoRef.current.unloadAsync();
-      }
-    };
+    alive.current = true;
+    return () => { alive.current = false; };
+    // expo-av unloads the native player on unmount, including retries.
   }, []);
 
-  const handlePlaybackStatusUpdate = (playbackStatus: AVPlaybackStatus) => {
-    if (playbackStatus.isLoaded) {
-      setStatus(playbackStatus);
-      setIsLoading(false);
-      setError(null);
-      
-    } else if (playbackStatus.error) {
-      setError('Erro ao carregar vídeo');
-      setIsLoading(false);
+  const fail = (reason: string) => {
+    if (!alive.current || failed.current) return;
+    failed.current = true;
+    setIsLoading(false);
+    setError(videoFailure(reason));
+  };
+
+  useEffect(() => {
+    if (!uri) { fail('Invalid video format'); return; }
+    if (!isLoading) return;
+    const timer = setTimeout(() => fail('timeout'), 30000);
+    return () => clearTimeout(timer);
+  }, [uri, isLoading]);
+
+  const handleStatus = (status: AVPlaybackStatus) => {
+    if (!alive.current || failed.current) return;
+    if (!status.isLoaded) {
+      if (status.error) fail(status.error);
+      return;
+    }
+    setIsLoading(status.isBuffering);
+    // Android already occupies the app modal. Do not invoke iOS fullscreen APIs.
+    if (Platform.OS === 'ios' && !presented.current) {
+      presented.current = true;
+      videoRef.current?.presentFullscreenPlayer().catch(() => {
+        // Playback remains usable with inline native controls if presentation fails.
+      });
     }
   };
 
-  const onFullscreenUpdate = ({ fullscreenUpdate }: { fullscreenUpdate: number }) => {
-    // Se o usuário fechar a tela cheia (status 3 no expo-av), fecha o modal também
-    if (fullscreenUpdate === 3 && onClose) {
-      onClose();
-    }
-  };
-
-  const togglePlayPause = async () => {
-    if (videoRef.current) {
-      if (status.isPlaying) {
-        await videoRef.current.pauseAsync();
-      } else {
-        await videoRef.current.playAsync();
-      }
-    }
-  };
-
-  const toggleFullscreen = async () => {
-    if (videoRef.current) {
-      try {
-        if (isFullscreen) {
-          await videoRef.current.dismissFullscreenPlayer();
-          setIsFullscreen(false);
-          if (Platform.OS === 'android') {
-            StatusBar.setHidden(false);
-          }
-        } else {
-          await videoRef.current.presentFullscreenPlayer();
-          setIsFullscreen(true);
-          if (Platform.OS === 'android') {
-            StatusBar.setHidden(true);
-          }
-        }
-      } catch (error) {
-        console.error('Erro ao alternar tela cheia:', error);
-        // Se houver erro, apenas atualiza o estado local
-        setIsFullscreen(!isFullscreen);
-      }
-    }
-  };
-
-  const changePlaybackRate = async () => {
-    const rates = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
-    const currentIndex = rates.indexOf(playbackRate);
-    const nextRate = rates[(currentIndex + 1) % rates.length];
-    setPlaybackRate(nextRate);
-    if (videoRef.current) {
-      await videoRef.current.setRateAsync(nextRate, true);
-    }
-  };
-
-  const seekBackward = async () => {
-    if (videoRef.current && status.isLoaded) {
-      const newPosition = Math.max(0, (status.positionMillis || 0) - 10000);
-      await videoRef.current.setPositionAsync(newPosition);
-    }
-  };
-
-  const seekForward = async () => {
-    if (videoRef.current && status.isLoaded) {
-      const newPosition = Math.min(
-        status.durationMillis || 0,
-        (status.positionMillis || 0) + 10000,
-      );
-      await videoRef.current.setPositionAsync(newPosition);
-    }
-  };
-
-  const formatTime = (millis: number) => {
-    const totalSeconds = Math.floor(millis / 1000);
-    const minutes = Math.floor(totalSeconds / 60);
-    const seconds = totalSeconds % 60;
-    return `${minutes}:${seconds.toString().padStart(2, '0')}`;
-  };
-
-  const progress = status.isLoaded && status.durationMillis
-    ? (status.positionMillis || 0) / status.durationMillis
-    : 0;
-
-  if (error) {
-    return (
-      <View style={styles.errorContainer}>
-        <Text style={styles.errorIcon}>⚠️</Text>
-        <Text style={styles.errorText}>{error}</Text>
-        <Text style={styles.errorSubtext}>Verifique sua conexão e tente novamente</Text>
-        {onClose && (
-          <TouchableOpacity style={styles.closeButton} onPress={onClose}>
-            <Text style={styles.closeButtonText}>Fechar</Text>
-          </TouchableOpacity>
-        )}
-      </View>
-    );
-  }
+  if (error) return (
+    <SafeAreaView style={styles.errorContainer}>
+      <Text style={styles.errorIcon}>⚠️</Text>
+      <Text style={styles.errorText}>{error.message}</Text>
+      <Text style={styles.errorSubtext}>Código para suporte: {error.code}{compatible ? ' · Compatível' : ''}</Text>
+      <TouchableOpacity style={styles.closeButton} onPress={retry}>
+        <Text style={styles.closeButtonText}>Tentar novamente</Text>
+      </TouchableOpacity>
+      {Platform.OS === 'android' && !compatible && <TouchableOpacity style={styles.closeButton} onPress={tryCompatible}>
+        <Text style={styles.closeButtonText}>Tentar modo compatível</Text>
+      </TouchableOpacity>}
+      {onClose && <TouchableOpacity style={styles.closeButton} onPress={onClose}>
+        <Text style={styles.closeButtonText}>Fechar</Text>
+      </TouchableOpacity>}
+    </SafeAreaView>
+  );
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <StatusBar barStyle="light-content" backgroundColor="#000" />
-      
-      {/* Header elegante e minimalista */}
       <View style={styles.header}>
-        <View style={{ width: 44 }} /> 
-        
-        {title && (
-          <Text style={styles.title} numberOfLines={1}>
-            {title}
-          </Text>
-        )}
-        
-        <TouchableOpacity 
-          onPress={onClose} 
-          style={styles.closeButtonHeader}
-          activeOpacity={0.7}
-        >
+        <View style={{ width: 44 }} />
+        {title && <Text style={styles.title} numberOfLines={1}>{title}</Text>}
+        <TouchableOpacity onPress={onClose} style={styles.closeButtonHeader} accessibilityLabel="Fechar vídeo">
           <Ionicons name="close" size={28} color="#ffffff" />
         </TouchableOpacity>
       </View>
-
-      {/* Container do vídeo */}
       <View style={styles.videoContainer}>
         <View style={styles.videoWrapper}>
-          <Video
-            ref={videoRef}
-            style={styles.video}
-            source={{ uri: videoUrl }}
-            resizeMode={ResizeMode.CONTAIN}
-            isLooping={false}
-            shouldPlay={true}
-            useNativeControls={true} // Sempre ativo para permitir controle manual
-            onPlaybackStatusUpdate={handlePlaybackStatusUpdate}
-            onFullscreenUpdate={onFullscreenUpdate}
-          />
+          {uri && <Video ref={videoRef} style={styles.video}
+            source={{ uri }} resizeMode={ResizeMode.CONTAIN}
+            status={Platform.OS === 'android' ? { androidImplementation: compatible ? 'MediaPlayer' : 'ExoPlayer' } : undefined}
+            isLooping={false} shouldPlay useNativeControls
+            onPlaybackStatusUpdate={handleStatus} onError={fail}
+            onFullscreenUpdate={({ fullscreenUpdate }) => {
+              if (Platform.OS === 'ios' && fullscreenUpdate === 3) onClose?.();
+            }} />}
         </View>
-
-        {/* No mobile, o vídeo abrirá em tela cheia nativa. No web, usamos os controles nativos. */}
-        {Platform.OS !== 'web' && isLoading && (
-          <View style={styles.loadingOverlay}>
-            <ActivityIndicator size="large" color="#c8921a" />
-            <Text style={styles.loadingText}>Iniciando vídeo...</Text>
-          </View>
-        )}
+        {isLoading && <View style={styles.loadingOverlay} pointerEvents="none">
+          <ActivityIndicator size="large" color="#c8921a" />
+          <Text style={styles.loadingText}>Carregando vídeo...</Text>
+        </View>}
       </View>
     </SafeAreaView>
   );
@@ -243,7 +161,7 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
     maxWidth: 450,
-    maxHeight: '85%',
+    maxHeight: '100%',
     backgroundColor: '#000000',
     justifyContent: 'center',
     alignItems: 'center',
@@ -269,7 +187,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: 'rgba(0, 0, 0, 0.9)',
+    backgroundColor: 'rgba(0, 0, 0, 0.35)',
     zIndex: 20,
   },
   loadingText: {
@@ -426,6 +344,7 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   closeButton: {
+    marginTop: 12,
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 8,

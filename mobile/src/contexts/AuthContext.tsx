@@ -97,6 +97,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (token) {
         const profile = await api.getProfile();
         setUser(profile);
+        // Session verified by the API; store synchronization must not block navigation.
+        setLoading(false);
         if (profile?.id) {
           await configureRevenueCatUser(profile.id.toString());
         }

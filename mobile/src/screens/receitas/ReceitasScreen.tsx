@@ -209,8 +209,7 @@ export default function ReceitasScreen() {
   }, []);
 
   const loadReceitas = useCallback(async (currentSearch = searchText, pageNum = 1) => {
-    const requestTime = Date.now();
-    lastRequestTimeRef.current = requestTime;
+    const requestTime = ++lastRequestTimeRef.current;
     try {
       if (pageNum === 1) {
         setLoading(true);
@@ -289,8 +288,7 @@ export default function ReceitasScreen() {
         setLoadError('Não foi possível carregar as receitas. Verifique sua conexão e tente novamente.');
       }
     } finally {
-      setLoading(false);
-      setLoadingMore(false);
+      if (requestTime === lastRequestTimeRef.current) { setLoading(false); setLoadingMore(false); }
     }
   }, [searchText, selectedCategoria, user?.subscription_tier, trialActive, onlyFree, filtrosBusca, onlyIneditas, onlyPopulares, onlyMaisFavoritadas, onlyAte10Minutos]);
 
@@ -307,14 +305,15 @@ export default function ReceitasScreen() {
     loadReceitas(searchText, 1); 
   }, [selectedCategoria, filtrosBusca, user?.subscription_tier, trialActive, onlyFree, onlyIneditas, onlyPopulares, onlyMaisFavoritadas, onlyAte10Minutos, resetSequence]);
 
+  const latestLoadRecipes = useRef(loadReceitas);
+  latestLoadRecipes.current = loadReceitas;
+
   const handleSearchTextChange = (text: string) => {
+    ++lastRequestTimeRef.current;
     setSearchText(text);
-    if (text.trim() && Object.values(filtrosBusca).some(v => v !== '' && v !== false && v !== undefined)) {
-      setFiltrosBusca({ nome: '', ingrediente: '', proteinasMin: undefined, tempoMaximo: undefined, semLactose: false, lowCarb: false });
-    }
     if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
     searchTimeoutRef.current = setTimeout(() => {
-      loadReceitas(text, 1);
+      latestLoadRecipes.current(text, 1);
     }, 600);
   };
 
@@ -411,16 +410,39 @@ export default function ReceitasScreen() {
             data={categorias}
             keyExtractor={c => c.id}
             contentContainerStyle={styles.filtersContent}
+            extraData={selectedCategoria}
+            ListHeaderComponent={
+              <TouchableOpacity
+                style={[styles.filterChip, { flex: 1 }, selectedCategoria === null && styles.filterChipActive]}
+                onPress={() => {
+                  setSelectedCategoria(null);
+                  setFilterMode('todos');
+                }}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel="Todas as Receitas"
+                accessibilityState={{ selected: selectedCategoria === null }}
+              >
+                <View style={styles.filterChipOverlay}>
+                  <Text style={[styles.filterChipText, selectedCategoria === null && styles.filterChipTextActive]}>
+                    Todas as Receitas
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            }
             renderItem={({ item: cat }) => {
               const isActive = selectedCategoria === cat.id;
               return (
                 <TouchableOpacity
                   style={[styles.filterChip, isActive && styles.filterChipActive]}
                   onPress={() => {
-                    setSelectedCategoria(isActive ? null : cat.id);
+                    setSelectedCategoria(cat.id);
                     setFilterMode('todos'); 
                   }}
                   activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityLabel={cat.nome}
+                  accessibilityState={{ selected: isActive }}
                 >
                   {cat.imagem_url ? (
                     <Image
@@ -432,7 +454,11 @@ export default function ReceitasScreen() {
                     <View style={[styles.filterChipImage, { backgroundColor: '#333' }]} />
                   )}
                   <View style={styles.filterChipOverlay}>
-                    <Text style={[styles.filterChipText, isActive && styles.filterChipTextActive]} numberOfLines={2}>
+                    <Text
+                      style={[styles.filterChipText, isActive && styles.filterChipTextActive]}
+                      android_hyphenationFrequency="none"
+                      textBreakStrategy="simple"
+                    >
                       {cat.nome}
                     </Text>
                   </View>
@@ -440,7 +466,7 @@ export default function ReceitasScreen() {
               );
             }}
           />
-          {categorias.length > 3 && (
+          {categorias.length > 2 && (
             <View style={styles.scrollIndicator}>
               <Ionicons name="arrow-forward" size={16} color="rgba(231,196,138,0.6)" />
             </View>
@@ -677,13 +703,13 @@ const styles = StyleSheet.create({
   filtersContainer: { marginBottom: mobileSpacing.section },
   filtersContent: { paddingHorizontal: mobileSpacing.pageGutter },
   filterChip: {
-    width: 70,
-    height: 70,
+    width: 112,
+    minHeight: 80,
     borderRadius: 16,
     backgroundColor: colors.cardBackground,
     borderWidth: 1.2,
     borderColor: 'rgba(231,196,138,0.3)',
-    marginRight: 6,
+    marginRight: 8,
     justifyContent: 'center',
     alignItems: 'center',
     overflow: 'hidden',
@@ -703,18 +729,18 @@ const styles = StyleSheet.create({
   filterChipOverlay: {
     flex: 1,
     width: '100%',
-    height: '100%',
     backgroundColor: 'rgba(0,0,0,0.55)',
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 12,
   },
   filterChipText: {
-    fontSize: 9,
+    fontSize: 11,
+    lineHeight: 16,
     color: '#ffffff',
     fontFamily: fonts.bold,
     textAlign: 'center',
-    textTransform: 'uppercase',
   },
   filterChipTextActive: {
     color: '#c8921a',

@@ -5,7 +5,6 @@ import { canAccessRecipeContent } from '../utils/recipeAccess';
 import { View, Text, StyleSheet, Animated, Pressable, useWindowDimensions } from "react-native";
 import { Image } from "expo-image";
 import { Ionicons } from '@expo/vector-icons';
-import { Video, ResizeMode } from 'expo-av';
 import { colors, mobileSpacing } from "../constants/colors";
 import fonts from "../constants/fonts";
 import { Receita, getImageUrl } from "../services/api";
@@ -54,34 +53,9 @@ export default function ReceitaCardAnimated({ item, isHorizontal, compact, onPre
       );
     }
     
-    if (!isLocked && item.video_url) {
-      // Se for Supabase, tentamos gerar uma thumbnail via query param de redimensionamento
-      // Caso contrário, usamos o componente Video para mostrar o primeiro frame
-      const isSupabase = item.video_url.includes('supabase.co');
-      const thumbUrl = isSupabase 
-        ? `${item.video_url}?width=400&height=225&resize=contain` 
-        : item.video_url;
-
-      return (
-        <View style={styles.image}>
-          <Video
-            source={{ uri: thumbUrl }}
-            style={styles.image}
-            resizeMode={ResizeMode.COVER}
-            shouldPlay={false}
-            positionMillis={1000} // Mostra o frame de 1 segundo
-            isMuted={true}
-          />
-          <View style={styles.videoOverlay}>
-            <Ionicons name="play" size={24} color="rgba(231,196,138, 0.8)" />
-          </View>
-        </View>
-      );
-    }
-
     return (
       <View style={[styles.image, { justifyContent: 'center', alignItems: 'center' }]}>
-        <Ionicons name="barbell-outline" size={40} color="rgba(200, 146, 26, 0.3)" />
+        <Ionicons name={item.video_url ? "play-circle-outline" : contentType === "workout" ? "barbell-outline" : "restaurant-outline"} size={40} color="rgba(200, 146, 26, 0.3)" />
       </View>
     );
   };

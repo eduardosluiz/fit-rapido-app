@@ -1,3 +1,4 @@
+import { ReferenceCache } from './referenceCache';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
@@ -87,6 +88,7 @@ export interface Receita {
 }
 
 export interface Treino {
+  video_thumbnail_url?: string;
   is_free?: boolean;
   locked?: boolean;
   id: string;
@@ -132,6 +134,16 @@ export interface Treino {
 }
 
 class ApiService {
+  private references = new ReferenceCache();
+  private async reference<T>(endpoint: string): Promise<T> {
+    const token = await AsyncStorage.getItem('auth_token');
+    return this.references.get(token, endpoint, () => this.request<T>(endpoint));
+  }
+
+  async getVideoThumbnail(videoUrl: string) {
+    return this.request<{ status: 'pending' | 'ready' | 'unavailable'; url?: string }>('/upload/video-thumbnail', { method: 'POST', body: JSON.stringify({ videoUrl }) });
+  }
+
   private async request<T>(endpoint: string, options: RequestInit = {}, timeoutMs?: number): Promise<T> {
     const token = await AsyncStorage.getItem('auth_token');
     const headers = new Headers(options.headers);
@@ -213,6 +225,7 @@ class ApiService {
   }
 
   async logout() {
+    this.references.clear();
     await AsyncStorage.removeItem('auth_token');
   }
 
@@ -257,43 +270,6 @@ class ApiService {
         if (!params[key]) delete params[key];
       }
     }
-    // Compatibilidade com a API publicada, que ainda compara proteína como texto.
-    // Buscar todas as páginas antes de filtrar evita perder resultados válidos.
-    if (Number(params?.proteinasMin) > 0 || params.lowCarb || params.semLactose || params.semGluten) {
-      const { proteinasMin, lowCarb, semLactose, semGluten, page = 1, limit = 15, ...otherFilters } = params;
-      const items: Receita[] = [];
-      let currentPage = 1;
-      let totalPages = 1;
-      do {
-        const query = new URLSearchParams({ ...otherFilters, page: String(currentPage), limit: '100' });
-        const result = await this.request<any>(`/receitas?${query}`);
-        items.push(...(Array.isArray(result) ? result : result.data || []));
-        totalPages = Array.isArray(result) ? 1 : Number(result.totalPages) || 1;
-        currentPage++;
-      } while (currentPage <= totalPages);
-      // A listagem antiga não inclui os macros; consultar os detalhes quando necessário.
-      const detailed: Receita[] = [];
-      for (let start = 0; start < items.length; start += 6) {
-        detailed.push(...await Promise.all(items.slice(start, start + 6).map(item =>
-          (Number(proteinasMin) > 0 && item.proteinas === undefined) || (lowCarb && item.carboidratos === undefined)
-            ? (item.locked ? Promise.resolve(item) : this.getReceita(item.id)) : Promise.resolve(item))));
-      }
-      const filtered = detailed.filter(item => {
-        const labels = [item.titulo, ...(item.categorias || []).map((category: any) => category.nome)].join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-        if (semLactose && !labels.includes('sem lactose')) return false;
-        if (semGluten && !labels.includes('sem gluten')) return false;
-        const match = String(item.proteinas ?? '').trim().replace(',', '.').match(/^[0-9]+[.]?[0-9]*/);
-        if (Number(proteinasMin) > 0 && (match === null || Number(match[0]) < Number(proteinasMin))) return false;
-        if (lowCarb) {
-          const carbs = String(item.carboidratos ?? '').trim().replace(',', '.').match(/^[0-9]+(?:[.][0-9]+)?(?:\s*[-–]\s*([0-9]+(?:[.][0-9]+)?))?/);
-          const maximum = carbs ? Number(carbs[1] || carbs[0]) : NaN;
-          if (!(maximum <= 10)) return false;
-        }
-        return true;
-      });
-      const offset = (Number(page) - 1) * Number(limit);
-      return { data: filtered.slice(offset, offset + Number(limit)), total: filtered.length, totalPages: Math.ceil(filtered.length / Number(limit)), page: Number(page) };
-    }
     const query = params ? `?${new URLSearchParams(params).toString()}` : '';
     return this.request<any>(`/receitas${query}`);
   }
@@ -302,7 +278,7 @@ class ApiService {
   
   async getCategorias() { 
     try {
-      return await this.request<any[]>('/categorias-receitas');
+      return await this.reference<any[]>('/categorias-receitas');
     } catch (e) {
       return [];
     }
@@ -341,7 +317,7 @@ class ApiService {
   
   async getCategoriasTreinos() { 
     try {
-      return await this.request<any[]>('/categorias-treinos');
+      return await this.reference<any[]>('/categorias-treinos');
     } catch (e) {
       return [];
     }
@@ -403,7 +379,7 @@ class ApiService {
   // Banners
   async getBanners() {
     try {
-      return await this.request<Banner[]>('/banners');
+      return await this.reference<Banner[]>('/banners');
     } catch (e) {
       return [];
     }
@@ -530,6 +506,12 @@ class ApiService {
 
   async removeSubstituicao(id: string) {
     return this.request<void>(`/substituicoes/${id}`, { method: 'DELETE' });
+  }
+
+  async simularNutricao(receitaId: string, trocas: { indice: number; substituto: string }[], esclarecimento?: string) {
+    return this.request<any>('/ingredientes/ia/simular-nutricao', {
+      method: 'POST', body: JSON.stringify({ receita_id: receitaId, trocas, esclarecimento }),
+    });
   }
 
   async consultarIA(receitaId: string, pergunta: string) {

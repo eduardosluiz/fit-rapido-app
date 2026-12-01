@@ -1,4 +1,7 @@
+import { VideoThumbnailService } from './video-thumbnail.service';
+import { IsString, MaxLength } from 'class-validator';
 import {
+  Body,
   Controller,
   Post,
   UseInterceptors,
@@ -14,12 +17,20 @@ import * as fs from 'fs';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { SupabaseService } from '../common/supabase.service';
 
+class ThumbnailRequest {
+  @IsString() @MaxLength(2000) videoUrl: string;
+}
+
 @Controller('upload')
 @UseGuards(JwtAuthGuard)
 export class UploadController {
   private readonly logger = new Logger(UploadController.name);
 
-  constructor(private readonly supabaseService: SupabaseService) {}
+  constructor(private readonly supabaseService: SupabaseService, private readonly thumbnails: VideoThumbnailService) {}
+
+  @Post('video-thumbnail')
+  videoThumbnail(@Body() body: ThumbnailRequest) { return this.thumbnails.request(body.videoUrl); }
+
 
   @Post('imagem')
   @UseInterceptors(
@@ -138,6 +149,7 @@ export class UploadController {
         fileStream.destroy();
       }
 
+      await this.thumbnails.fromUpload(file.path, publicUrl);
       // Deletar o arquivo temporário
       fs.unlinkSync(file.path);
 

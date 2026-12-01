@@ -1,3 +1,4 @@
+import VideoCover from '../../components/VideoCover';
 import { useAuth } from '../../contexts/AuthContext';
 import { canAccessWorkoutContent } from '../../utils/workoutAccess';
 import SubscriptionPrompt from '../../components/SubscriptionPrompt';
@@ -44,6 +45,10 @@ export default function ExerciseDetailScreen() {
   const [showVideoPlayer, setShowVideoPlayer] = useState(false);
   const [playerVideo, setPlayerVideo] = useState<{ url: string; title: string } | null>(null);
   const [currentView, setCurrentView] = useState<'main' | 'sub1' | 'sub2'>('main');
+  const [metadataReady, setMetadataReady] = useState(false);
+  const [loadingSubstitutes, setLoadingSubstitutes] = useState(false);
+  const [substitutesError, setSubstitutesError] = useState(false);
+  const loadedSubstitutes = useRef<string | null>(null);
   const [substitutos, setSubstitutos] = useState<Substituto[]>([]);
   const [activeTab, setActiveTab] = useState<DetailTab>('instructions');
   const [isFavorite, setIsFavorite] = useState(false);
@@ -63,6 +68,9 @@ export default function ExerciseDetailScreen() {
         setLoading(true);
         setLoadError(null);
         setTreino(null);
+        setMetadataReady(false);
+        setActiveTab('instructions');
+        loadedSubstitutes.current = null;
         setSubstitutos([]);
         setCurrentView('main');
         setIsComplete(false);
@@ -75,47 +83,13 @@ export default function ExerciseDetailScreen() {
         if (cancelled) return;
         if (!data?.id) throw Object.assign(new Error('missing'), { status: 404 });
         setTreino(data);
+        setLoading(false);
         const [favorite, complete] = await metadataRequest;
         if (cancelled) return;
         setIsFavorite(favorite.status === 'fulfilled' && Boolean(favorite.value?.is_favorito));
         setIsComplete(complete.status === 'fulfilled' && Boolean(complete.value));
         setLoading(false);
-        const subs: Substituto[] = [];
-
-        if (data.substituto_id_1) {
-          try {
-            const sub = await api.getExercicioBiblioteca(data.substituto_id_1);
-            subs.push({
-              id: sub.id,
-              nome: sub.nome,
-              video_url: sub.video_url,
-              video_explicativo_url: data.substituto_1_info?.video_explicativo_url || sub.video_explicativo_url,
-              imagem_capa_url: data.substituto_1_info?.imagem_capa_url || sub.imagem_capa_url || sub.imagem_url,
-              descricao: data.substituto_1_info?.observacoes || sub.descricao_tecnica || sub.descricao,
-              info: data.substituto_1_info,
-            });
-          } catch (error) {
-            console.error('Erro ao carregar substituto 1:', error);
-          }
-        }
-        if (data.substituto_id_2) {
-          try {
-            const sub = await api.getExercicioBiblioteca(data.substituto_id_2);
-            subs.push({
-              id: sub.id,
-              nome: sub.nome,
-              video_url: sub.video_url,
-              video_explicativo_url: data.substituto_2_info?.video_explicativo_url || sub.video_explicativo_url,
-              imagem_capa_url: data.substituto_2_info?.imagem_capa_url || sub.imagem_capa_url || sub.imagem_url,
-              descricao: data.substituto_2_info?.observacoes || sub.descricao_tecnica || sub.descricao,
-              info: data.substituto_2_info,
-            });
-          } catch (error) {
-            console.error('Erro ao carregar substituto 2:', error);
-          }
-        }
-        if (cancelled) return;
-        setSubstitutos(subs);
+        setMetadataReady(true);
 
 
       } catch (error) {
@@ -130,6 +104,28 @@ export default function ExerciseDetailScreen() {
     load();
     return () => { cancelled = true; };
   }, [treinoId, retry]);
+
+  useEffect(() => {
+    if (activeTab !== 'substitutes' || !treino || loadedSubstitutes.current === treino.id) return;
+    let cancelled = false;
+    setLoadingSubstitutes(true);
+    setSubstitutesError(false);
+    const entries = [
+      { id: treino.substituto_id_1, info: treino.substituto_1_info },
+      { id: treino.substituto_id_2, info: treino.substituto_2_info },
+    ].filter(entry => entry.id);
+    Promise.all(entries.map(async ({ id, info }) => {
+      const sub = await api.getExercicioBiblioteca(id!);
+      return { id: sub.id, nome: sub.nome, video_url: sub.video_url,
+        video_explicativo_url: info?.video_explicativo_url || sub.video_explicativo_url,
+        imagem_capa_url: info?.imagem_capa_url || sub.imagem_capa_url || sub.imagem_url,
+        descricao: info?.observacoes || sub.descricao_tecnica || sub.descricao, info };
+    })).then(items => {
+      if (!cancelled) { setSubstitutos(items); loadedSubstitutes.current = treino.id; }
+    }).catch(() => { if (!cancelled) setSubstitutesError(true); })
+      .finally(() => { if (!cancelled) setLoadingSubstitutes(false); });
+    return () => { cancelled = true; };
+  }, [activeTab, treino]);
 
   const display = useMemo(() => {
     if (!treino) return null;
@@ -176,7 +172,7 @@ export default function ExerciseDetailScreen() {
   }, [treino]);
 
   const toggleFavorite = async () => {
-    if (savingFavorite) return;
+    if (savingFavorite || !metadataReady) return;
     try {
       setSavingFavorite(true);
       const result = await api.toggleFavorito(treinoId, 'treino');
@@ -189,7 +185,7 @@ export default function ExerciseDetailScreen() {
   };
 
   const toggleComplete = async () => {
-    if (savingComplete) return;
+    if (savingComplete || !metadataReady) return;
     const desiredComplete = !isComplete;
     try {
       setSavingComplete(true);
@@ -282,7 +278,7 @@ export default function ExerciseDetailScreen() {
             <View style={styles.topBar}>
               <BackButton onPress={() => navigation.goBack()} />
               <View style={styles.topActions}>
-                <TouchableOpacity onPress={toggleFavorite} disabled={savingFavorite} style={styles.iconButton} accessibilityLabel="Favoritar exercício">
+                <TouchableOpacity onPress={toggleFavorite} disabled={savingFavorite || !metadataReady} style={styles.iconButton} accessibilityLabel="Favoritar exercício">
                   <Ionicons name={isFavorite ? 'heart' : 'heart-outline'} size={25} color={colors.primary} />
                 </TouchableOpacity>
                 <Ionicons name="ellipsis-horizontal" size={22} color={colors.primary} />
@@ -307,8 +303,7 @@ export default function ExerciseDetailScreen() {
               }}
             >
               {display.video_url ? (
-                display.imagem_capa ? <Image source={{ uri: getImageUrl(display.imagem_capa) }} style={styles.videoThumbnail} resizeMode="cover" /> :
-                <View style={styles.mediaFallback}><Ionicons name="videocam-outline" size={42} color="#6f6b72" /></View>
+                <VideoCover cover={display.imagem_capa} video={display.video_url} />
               ) : (
                 <View style={styles.mediaFallback}>
                   <Ionicons name="videocam-outline" size={42} color="#6f6b72" />
@@ -369,8 +364,7 @@ export default function ExerciseDetailScreen() {
                   }}
                 >
                   {selectedVideoUrl ? (
-                    display.imagem_capa ? <Image source={{ uri: getImageUrl(display.imagem_capa) }} style={styles.videoThumbnail} resizeMode="cover" /> :
-                    <View style={styles.mediaFallback}><Ionicons name="videocam-outline" size={42} color="#6f6b72" /></View>
+                    <VideoCover video={selectedVideoUrl} />
                   ) : (
                     <View style={styles.mediaFallback}>
                       <Ionicons name="videocam-outline" size={42} color="#6f6b72" />
@@ -381,7 +375,7 @@ export default function ExerciseDetailScreen() {
                 </TouchableOpacity>
               )}
 
-              {activeTab === 'substitutes' && (substitutos.length ? (
+              {activeTab === 'substitutes' && (loadingSubstitutes ? <ActivityIndicator color={colors.primary} /> : substitutesError ? <Text style={styles.emptyTabText}>Não foi possível carregar. Abra esta aba novamente para tentar.</Text> : substitutos.length ? (
                 <View style={styles.substituteList}>
                   <TouchableOpacity style={[styles.substituteOption, currentView === 'main' && styles.selectedSubstitute]} onPress={() => { setCurrentView('main'); setActiveTab('instructions'); }}>
                     <View style={styles.substituteCopy}>
@@ -413,21 +407,21 @@ export default function ExerciseDetailScreen() {
               ) : <Text style={styles.emptyTabText}>Nenhum exercício substituto cadastrado.</Text>)}
             </View>
 
-              {substitutos.length > 0 && (
-                <TouchableOpacity style={[styles.secondaryButton, { width: '100%', marginBottom: 9 }]} onPress={showNextSubstitute}>
+              {(treino.substituto_id_1 || treino.substituto_id_2) && (
+                <TouchableOpacity style={[styles.secondaryButton, { width: '100%', marginBottom: 9 }]} onPress={() => setActiveTab('substitutes')}>
                   <Ionicons name="swap-horizontal" size={22} color={colors.primary} />
                   <Text style={styles.secondaryButtonText}>Substituir{`\n`}exercício</Text>
                 </TouchableOpacity>
               )}
             <View style={styles.actions}>
-              <TouchableOpacity style={[styles.completeButton, styles.compactAction, styles.completeButtonDone]} onPress={toggleComplete} disabled={savingComplete || finishing}>
+              <TouchableOpacity style={[styles.completeButton, styles.compactAction, styles.completeButtonDone]} onPress={toggleComplete} disabled={savingComplete || finishing || !metadataReady}>
                 {savingComplete ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Ionicons name={isComplete ? 'checkmark-circle' : 'checkmark-circle-outline'} size={18} color="#FFFFFF" />}
                 <Text style={[styles.completeButtonText, styles.completedText]}>{isComplete ? 'Exercício concluído' : 'Concluir Exercício'}</Text>
               </TouchableOpacity>
             {sequenceIndex >= 0 && (
               <TouchableOpacity
                 style={[styles.completeButton, styles.compactAction, styles.nextButton]}
-                disabled={savingComplete || finishing}
+                disabled={savingComplete || finishing || !metadataReady}
                 onPress={() => nextId ? openSequenceExercise(nextId) : finishWorkout()}
               >
                 {finishing ? <ActivityIndicator color="#E7C48A" /> : <Ionicons name={nextId ? 'arrow-forward' : 'checkmark-done'} size={18} color="#E7C48A" />}

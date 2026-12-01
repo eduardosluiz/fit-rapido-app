@@ -26,14 +26,16 @@ import AppBackground from '../../components/AppBackground';
 import ReceitaCardAnimated from '../../components/ReceitaCardAnimated';
 
 // Load every catalog page so older Free items are not hidden behind recent paid items.
-async function loadFeedCatalog<T>(fetchPage: (page: number) => Promise<any>): Promise<T[]> {
+async function loadFeedCatalog<T>(fetchPage: (page: number) => Promise<any>, publish: (items: T[]) => void): Promise<T[]> {
   const first = await fetchPage(1);
   const items: T[] = Array.isArray(first) ? first : first?.data || [];
+  publish([...items]);
   const totalPages = Array.isArray(first) ? 1 : first?.totalPages || 1;
   for (let page = 2; page <= totalPages; page += 3) {
     const pages = Array.from({ length: Math.min(3, totalPages - page + 1) }, (_, offset) => page + offset);
     const responses = await Promise.all(pages.map(fetchPage));
     for (const response of responses) items.push(...(Array.isArray(response) ? response : response?.data || []));
+    publish([...items]);
   }
   return items;
 }
@@ -56,6 +58,7 @@ const { width: SCREEN_WIDTH } = Dimensions.get('window');
 export default function FeedScreen() {
   const navigation = useNavigation();
   const { user } = useAuth();
+  const feedRequest = useRef(0);
   const [banners, setBanners] = useState<Banner[]>([]);
   const [receitas, setReceitas] = useState<Receita[]>([]);
   const [treinos, setTreinos] = useState<Treino[]>([]);
@@ -148,18 +151,21 @@ export default function FeedScreen() {
   };
 
   const loadFeed = useCallback(async () => {
+    const request = ++feedRequest.current;
+    const current = () => request === feedRequest.current;
     try {
       setLoading(true);
       const notificationsRequest = api.getNotificationHistory().catch(() => []);
       const categoriesRequest = api.getCategorias().catch(() => []);
       
       const [bannersData, receitasResp, treinosResp] = await Promise.all([
-        api.getBanners(),
-        loadFeedCatalog<Receita>((page) => api.getReceitas({ page, limit: 100 })),
-        loadFeedCatalog<Treino>((page) => api.getTreinos({ apenasAvulsos: true, page, limit: 100 })).catch(() => []),
+        api.getBanners().then(data => { if (current()) setBanners(Array.isArray(data) ? data : []); return data; }).catch(() => []),
+        loadFeedCatalog<Receita>((page) => api.getReceitas({ page, limit: 100 }), items => { if (current()) { setReceitas(items.filter(r => r && r.ativa)); setLoading(false); } }),
+        loadFeedCatalog<Treino>((page) => api.getTreinos({ apenasAvulsos: true, page, limit: 100 }), items => { if (current()) setTreinos(items.filter(t => t && t.ativa && !t.modalidade_id && !t.modalidade)); }).catch(() => []),
       ]);
 
 
+      if (!current()) return;
       const receitasData = receitasResp;
       const treinosData = treinosResp;
 
@@ -178,6 +184,7 @@ export default function FeedScreen() {
       setLoading(false);
       setRefreshing(false);
       const notificacoesData = await notificationsRequest;
+      if (!current()) return;
 
       if (notificacoesData && notificacoesData.length > 0) {
         const notificacoesOrdenadas = [...notificacoesData].sort((a, b) => {
@@ -193,6 +200,7 @@ export default function FeedScreen() {
       // Carregar categorias para a busca avançada
       try {
         const cats = await categoriesRequest;
+        if (!current()) return;
         setCategorias(cats.filter((cat: any) => cat.ativa !== false));
       } catch (err) {
         console.error('Erro ao carregar categorias no Feed:', err);
@@ -200,13 +208,13 @@ export default function FeedScreen() {
     } catch (error) {
       console.error('Erro ao carregar feed:', error);
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (current()) { setLoading(false); setRefreshing(false); }
     }
   }, [user?.subscription_tier]);
 
   useEffect(() => {
     loadFeed();
+    return () => { feedRequest.current++; };
   }, [loadFeed]);
 
   // Resetar os filtros da busca avançada ao retornar para o Feed
@@ -303,19 +311,6 @@ export default function FeedScreen() {
     { title: '🔒 Treinos Assinatura', items: lockedWorkouts, type: 'workout' },
   ];
 
-  if (loading && receitas.length === 0) {
-    return (
-      <AppBackground>
-        <SafeAreaView style={styles.container}>
-          <View style={[styles.loadingContainer, { flex: 1, justifyContent: 'center' }]}>
-            <ActivityIndicator size="large" color={colors.primary} />
-            <Text style={styles.loadingText}>Carregando feed...</Text>
-          </View>
-        </SafeAreaView>
-      </AppBackground>
-    );
-  }
-
   const renderBannerItem = (banner: Banner, index: number) => {
     return (
       <View key={banner.id || index} style={styles.carouselItem}>
@@ -352,6 +347,7 @@ export default function FeedScreen() {
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
           showsVerticalScrollIndicator={false}
         >
+          {loading && <Text accessibilityLiveRegion="polite" style={styles.loadingText}>Atualizando receitas e treinos…</Text>}
           {/* Banner Container movido para dentro do ScrollView para rolar junto com a página */}
           <View style={styles.bannerContainer}>
             {banners.length > 0 ? (

@@ -8,6 +8,7 @@ export default function SubscriptionPrompt({ visible, onClose, contentType = 're
   visible: boolean; onClose: () => void; contentType?: 'recipe' | 'workout';
 }) {
   const navigation = useNavigation<any>();
+  if (!visible) return null;
   const workout = contentType === 'workout';
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>

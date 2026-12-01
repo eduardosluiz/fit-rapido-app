@@ -1,3 +1,4 @@
+import AppBackground from './components/AppBackground';
 import React, { useEffect, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
@@ -82,7 +83,7 @@ export default function App() {
     }
     viewport.setAttribute('content', 'width=device-width, initial-scale=1, user-scalable=yes');
   }, []);
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontsError] = useFonts({
     PlayfairDisplay_700Bold,
     Montserrat_400Regular,
     Montserrat_500Medium,
@@ -113,19 +114,11 @@ export default function App() {
     setupApp();
   }, []);
 
-  if (!fontsLoaded) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={colors.primary} />
-      </View>
-    );
-  }
-
   return (
     <SafeAreaProvider>
       <AuthProvider>
         <StatusBar style="light" />
-        <Navigation />
+        {fontsLoaded || fontsError ? <Navigation /> : <AppBackground><View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}><ActivityIndicator size="large" color={colors.primary} /></View></AppBackground>}
         <OfflineNotice />
       </AuthProvider>
     </SafeAreaProvider>

@@ -67,11 +67,8 @@ export default function TreinoCardAnimated({ item, isHorizontal, onPress }: Trei
     );
   };
 
-  const thumbnail = item.imagem_url 
-    ? getImageUrl(item.imagem_url)
-    : item.video_url?.includes('supabase.co') 
-      ? `${item.video_url}?width=400&height=225&resize=contain` 
-      : null;
+  // A video URL is not an image transformation endpoint.
+  const thumbnail = getImageUrl(item.imagem_url || item.imagem_capa_url || item.video_thumbnail_url);
 
   return (
     <>

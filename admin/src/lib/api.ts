@@ -1,6 +1,10 @@
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 
 class ApiService {
+  async getVideoThumbnail(videoUrl: string) {
+    return this.request<{ status: 'pending' | 'ready' | 'unavailable'; url?: string }>('/upload/video-thumbnail', { method: 'POST', body: JSON.stringify({ videoUrl }) });
+  }
+
   async getWorkoutDrafts(type: 'modalidade' | 'treino') {
     return this.request<any[]>(`/workout-drafts/${type}`);
   }
