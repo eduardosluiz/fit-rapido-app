@@ -9,6 +9,7 @@ import { Switch } from '@/components/ui/switch';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { MediaSelectorPopover } from '@/components/admin';
 import { FileUpload } from '@/components/admin/FileUpload';
+import { AutomaticVideoCover } from '@/components/AutomaticVideoCover';
 import { toast } from 'react-hot-toast';
 import { 
   Plus, 
@@ -1069,6 +1070,7 @@ export default function ModalidadesPage() {
                                                   </div>
                                                 </button>
                                               </MediaSelectorPopover>
+                                              <AutomaticVideoCover videoUrl={selectedEx?.video_url} />
                                             </div>
 
                                             <div className="space-y-2">

@@ -473,7 +473,7 @@ const styles = StyleSheet.create({
   videoThumbnail: { width: '100%', height: '100%' },
   mediaFallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   mediaFallbackText: { color: '#8d8990', fontFamily: fonts.body, fontSize: 12, marginTop: 8 },
-  playOverlay: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.16)' },
+  playOverlay: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
   playCircle: { width: 64, height: 64, borderRadius: 32, borderWidth: 1.5, borderColor: colors.primary, backgroundColor: 'rgba(0,0,0,0.42)', alignItems: 'center', justifyContent: 'center' },
   infoStrip: { flexDirection: 'row', minHeight: 82, marginTop: 10, backgroundColor: 'rgba(19,19,21,0.96)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)', borderRadius: 10, paddingVertical: 12 },
   infoItem: { width: '25%', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 },
