@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect, useId } from 'react';
+import { AutomaticVideoCover } from '@/components/AutomaticVideoCover';
 import { uploadImagem, uploadVideo } from '@/lib/upload';
 import { VideoUploadProgress } from './VideoUploadProgress';
 
@@ -73,6 +74,7 @@ export function FileUpload({ type, value, onChange, label, accept }: FileUploadP
 
   return (
     <div>
+      {type === 'video' && preview && <AutomaticVideoCover videoUrl={preview} />}
       {label && (
         <label className="block text-text font-normal mb-2">
           {label}

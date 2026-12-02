@@ -1117,7 +1117,7 @@ export default function ReceitaDetailScreen() {
       </ScrollView>
 
       {/* Modal do Player de Vídeo */}
-      {receita && receita.video_url && (
+      {showVideoPlayer && receita && receita.video_url && (
         <Modal
           visible={showVideoPlayer}
           animationType="slide"

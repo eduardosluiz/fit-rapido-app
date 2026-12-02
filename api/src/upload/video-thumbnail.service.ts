@@ -19,6 +19,7 @@ export class VideoThumbnailService {
   private readonly logger = new Logger(VideoThumbnailService.name);
   private jobs = new Map<string, { result: Preview; expires: number }>();
   private active = false;
+  private uploadTail: Promise<void> = Promise.resolve();
   private queue: { video: string; key: string }[] = [];
   constructor(private config: ConfigService, private storage: SupabaseService) {}
 
@@ -34,9 +35,11 @@ export class VideoThumbnailService {
   }
 
   // Reuse the upload's local file instead of downloading a potentially 2 GB video again.
-  async fromUpload(input: string, raw: string): Promise<void> {
-    if (this.active) return; // The on-demand path can generate it later.
-    this.active = true;
+  async fromUpload(input: string, raw: string): Promise<Preview> {
+    let release!: () => void;
+    const previous = this.uploadTail;
+    this.uploadTail = new Promise<void>(resolve => { release = resolve; });
+    await previous;
     let dir: string | undefined;
     try {
       const video = this.source(raw);
@@ -47,11 +50,13 @@ export class VideoThumbnailService {
       if (this.jobs.size < 1000 || this.jobs.has(key)) {
         this.jobs.set(key, { result: { status: 'ready', url }, expires: Date.now() + 86400_000 });
       }
+      return { status: 'ready', url };
     } catch {
-      this.logger.warn('Upload preservado; a capa poderá ser gerada posteriormente.');
+      this.logger.warn('Upload preservado; a capa precisa de nova tentativa no admin.');
+      return { status: 'unavailable' };
     } finally {
       try { if (dir) await this.cleanup(dir); }
-      finally { this.active = false; void this.drain(); }
+      finally { release(); }
     }
   }
 
@@ -71,6 +76,29 @@ export class VideoThumbnailService {
         !/\.(mp4|mov|webm|mkv)$/i.test(url.pathname)) throw new BadRequestException('Vídeo não pertence ao armazenamento permitido');
     url.search = ''; url.hash = '';
     return url.href;
+  }
+
+  // Read-only lookup: ordinary users never enqueue downloads or extraction.
+  async lookup(raw: string): Promise<Preview> {
+    const video = this.source(raw);
+    const key = createHash('sha256').update(video).digest('hex');
+    const cached = this.jobs.get(key);
+    if (cached && cached.expires > Date.now() && cached.result.status !== 'unavailable') return cached.result;
+    const url = this.config.get<string>('SUPABASE_URL')!.replace(/\/$/, '') + '/storage/v1/object/public/treinos/thumbnails/v1/' + key + '.jpg';
+    const response = await fetch(url, { method: 'HEAD', redirect: 'error', signal: AbortSignal.timeout(8000) });
+    if (response.ok && response.headers.get('content-type')?.startsWith('image/')) {
+      if (this.jobs.size < 1000 || this.jobs.has(key)) this.jobs.set(key, { result: { status: 'ready', url }, expires: Date.now() + 86400_000 });
+      return { status: 'ready', url };
+    }
+    return { status: 'unavailable' };
+  }
+
+  async prepare(raw: string): Promise<Preview> {
+    const known = await this.lookup(raw);
+    if (known.status === 'ready' || known.status === 'pending') return known;
+    const key = createHash('sha256').update(this.source(raw)).digest('hex');
+    if (this.jobs.get(key)?.result.status === 'unavailable') this.jobs.delete(key);
+    return this.request(raw);
   }
 
   request(raw: string): Preview {

@@ -31,7 +31,6 @@ function PlaybackAttempt({ videoUrl, title, onClose, compatible, retry, tryCompa
 }) {
   const videoRef = useRef<Video>(null);
   const alive = useRef(true);
-  const presented = useRef(false);
   const failed = useRef(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<ReturnType<typeof videoFailure> | null>(null);
@@ -64,13 +63,8 @@ function PlaybackAttempt({ videoUrl, title, onClose, compatible, retry, tryCompa
       return;
     }
     setIsLoading(status.isBuffering);
-    // Android already occupies the app modal. Do not invoke iOS fullscreen APIs.
-    if (Platform.OS === 'ios' && !presented.current) {
-      presented.current = true;
-      videoRef.current?.presentFullscreenPlayer().catch(() => {
-        // Playback remains usable with inline native controls if presentation fails.
-      });
-    }
+    // The parent modal is already full-screen; keep one native player.
+
   };
 
   if (error) return (
@@ -106,10 +100,7 @@ function PlaybackAttempt({ videoUrl, title, onClose, compatible, retry, tryCompa
             source={{ uri }} resizeMode={ResizeMode.CONTAIN}
             status={Platform.OS === 'android' ? { androidImplementation: compatible ? 'MediaPlayer' : 'ExoPlayer' } : undefined}
             isLooping={false} shouldPlay useNativeControls
-            onPlaybackStatusUpdate={handleStatus} onError={fail}
-            onFullscreenUpdate={({ fullscreenUpdate }) => {
-              if (Platform.OS === 'ios' && fullscreenUpdate === 3) onClose?.();
-            }} />}
+            onPlaybackStatusUpdate={handleStatus} onError={fail} />}
         </View>
         {isLoading && <View style={styles.loadingOverlay} pointerEvents="none">
           <ActivityIndicator size="large" color="#c8921a" />
@@ -160,7 +151,7 @@ const styles = StyleSheet.create({
   videoWrapper: {
     width: '100%',
     height: '100%',
-    maxWidth: 450,
+    maxWidth: '100%',
     maxHeight: '100%',
     backgroundColor: '#000000',
     justifyContent: 'center',

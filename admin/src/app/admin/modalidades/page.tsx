@@ -1,5 +1,4 @@
 'use client';
-import { AutomaticVideoCover } from '@/components/AutomaticVideoCover';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { api } from '@/lib/api';
@@ -973,7 +972,6 @@ export default function ModalidadesPage() {
                                       hideUrlInput 
                                     />
                                   </div>
-                                  {!video.imagem_capa_url && <AutomaticVideoCover videoUrl={video.video_url} />}
                                 </div>
                               </div>
 

@@ -1,4 +1,5 @@
 'use client';
+import { AutomaticVideoCover } from '@/components/AutomaticVideoCover';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { api } from '@/lib/api';
@@ -241,6 +242,7 @@ export default function BibliotecaVideosPage() {
           const uploadResponse = await uploadVideo(item.file, (percent) => {
             setUploadProgress(percent);
           });
+          if (uploadResponse.thumbnail?.status === 'unavailable') toast.error('Vídeo salvo, mas a capa não foi gerada. Abra o vídeo na biblioteca e clique em Gerar capa.');
           videoUrl = uploadResponse.url;
           item.uploadedUrl = videoUrl;
           setUploadItems(current => current.map(currentItem =>
@@ -467,6 +469,7 @@ export default function BibliotecaVideosPage() {
                 <X size={20} />
               </button>
             </div>
+            <AutomaticVideoCover videoUrl={previewVideo.video_url} />
             <div className="relative flex-1 bg-black flex flex-col items-center justify-center overflow-hidden min-h-[300px]">
               {videoIsLoading && !videoError && (
                 <div className="absolute inset-0 flex items-center justify-center z-0 bg-black">

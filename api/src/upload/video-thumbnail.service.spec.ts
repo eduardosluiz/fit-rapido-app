@@ -64,7 +64,24 @@ describe('Video thumbnails', () => {
     expect(global.fetch).not.toHaveBeenCalled();
     expect(service.request(url).status).toBe('ready');
     uploadFile.mockRejectedValueOnce(new Error('storage unavailable'));
-    await expect(service.fromUpload('local-video.mp4', url.replace('video.mp4', 'other.mp4'))).resolves.toBeUndefined();
+    await expect(service.fromUpload('local-video.mp4', url.replace('video.mp4', 'other.mp4'))).resolves.toEqual({ status: 'unavailable' });
     expect((service as any).active).toBe(false);
+  });
+  it('never generates media from a user lookup when the cover is missing', async () => {
+    global.fetch = jest.fn().mockResolvedValue(new Response(null, { status: 404 }));
+    const { service, uploadFile } = setup();
+    const extract = jest.spyOn(service as any, 'extract');
+    expect(await service.lookup(url)).toEqual({ status: 'unavailable' });
+    expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining('/thumbnails/v1/'), expect.objectContaining({ method: 'HEAD' }));
+    expect(uploadFile).not.toHaveBeenCalled(); expect(extract).not.toHaveBeenCalled();
+    expect((service as any).queue).toHaveLength(0);
+  });
+  it('does not skip new upload covers while an older video is processing', async () => {
+    const { service, uploadFile } = setup();
+    (service as any).active = true;
+    jest.spyOn(service as any, 'extract').mockResolvedValue(Buffer.from([0xff, 0xd8]));
+    expect((await service.fromUpload('local.mp4', url)).status).toBe('ready');
+    expect(uploadFile).toHaveBeenCalledTimes(1);
+    expect((service as any).active).toBe(true);
   });
 });

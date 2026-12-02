@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect, useId } from 'react';
+import { AutomaticVideoCover } from '@/components/AutomaticVideoCover';
 import { uploadImagem, uploadVideo } from '@/lib/upload';
 import { getMediaUrl } from '@/lib/media';
 import { Input } from '@/components/ui/input';
@@ -191,6 +192,7 @@ export function FileUpload({ type, value, onChange, label, accept, error, hideUr
           aspect={aspect}
         />
       )}
+      {type === 'video' && preview && <AutomaticVideoCover videoUrl={preview} />}
       {label && (
         <Label className="text-sm font-normal text-foreground">
           {label}

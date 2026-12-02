@@ -310,7 +310,7 @@ export default function ExerciseDetailScreen() {
                   <Text style={styles.mediaFallbackText}>Sem vídeo de execução cadastrado</Text>
                 </View>
               )}
-              {display.video_url && <View style={styles.playOverlay}><View style={styles.playCircle}><Ionicons name="play" size={30} color="#fff" style={{ marginLeft: 3 }} /></View></View>}
+              {display.video_url && <View pointerEvents="none" style={styles.playOverlay}><View style={styles.playCircle}><Ionicons name="play" size={30} color="#fff" style={{ marginLeft: 3 }} /></View></View>}
             </TouchableOpacity>
 
             <View style={styles.infoStrip}>
@@ -371,7 +371,7 @@ export default function ExerciseDetailScreen() {
                       <Text style={styles.mediaFallbackText}>Sem vídeo cadastrado</Text>
                     </View>
                   )}
-                  {selectedVideoUrl && <View style={styles.playOverlay}><View style={styles.playCircle}><Ionicons name="play" size={30} color="#fff" style={{ marginLeft: 3 }} /></View></View>}
+                  {selectedVideoUrl && <View pointerEvents="none" style={styles.playOverlay}><View style={styles.playCircle}><Ionicons name="play" size={30} color="#fff" style={{ marginLeft: 3 }} /></View></View>}
                 </TouchableOpacity>
               )}
 
@@ -446,9 +446,9 @@ export default function ExerciseDetailScreen() {
           </View>
         </Modal>
 
-        <Modal visible={showVideoPlayer} animationType="fade" transparent onRequestClose={() => setShowVideoPlayer(false)}>
+        {showVideoPlayer && <Modal visible animationType="fade" presentationStyle="fullScreen" onRequestClose={() => setShowVideoPlayer(false)}>
           <View style={styles.modalContent}><VideoPlayer videoUrl={playerVideo?.url || ''} title={playerVideo?.title || display.titulo} onClose={() => setShowVideoPlayer(false)} /></View>
-        </Modal>
+        </Modal>}
       </SafeAreaView>
     </AppBackground>
   );

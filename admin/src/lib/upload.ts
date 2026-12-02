@@ -1,4 +1,5 @@
 export interface UploadResponse {
+  thumbnail?: { status: 'ready' | 'unavailable'; url?: string };
   url: string;
   filename: string;
   originalName: string;

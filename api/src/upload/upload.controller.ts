@@ -1,3 +1,4 @@
+import { WorkoutAdminGuard } from '../treinos/workout-admin.guard';
 import { VideoThumbnailService } from './video-thumbnail.service';
 import { IsString, MaxLength } from 'class-validator';
 import {
@@ -29,8 +30,12 @@ export class UploadController {
   constructor(private readonly supabaseService: SupabaseService, private readonly thumbnails: VideoThumbnailService) {}
 
   @Post('video-thumbnail')
-  videoThumbnail(@Body() body: ThumbnailRequest) { return this.thumbnails.request(body.videoUrl); }
+  videoThumbnail(@Body() body: ThumbnailRequest) { return this.thumbnails.lookup(body.videoUrl); }
 
+
+  @Post('prepare-video-thumbnail')
+  @UseGuards(WorkoutAdminGuard)
+  prepareVideoThumbnail(@Body() body: ThumbnailRequest) { return this.thumbnails.prepare(body.videoUrl); }
 
   @Post('imagem')
   @UseInterceptors(
@@ -149,7 +154,7 @@ export class UploadController {
         fileStream.destroy();
       }
 
-      await this.thumbnails.fromUpload(file.path, publicUrl);
+      const thumbnail = await this.thumbnails.fromUpload(file.path, publicUrl);
       // Deletar o arquivo temporário
       fs.unlinkSync(file.path);
 
@@ -157,6 +162,7 @@ export class UploadController {
         url: publicUrl,
         filename: fileName,
         originalName: file.originalname,
+        thumbnail,
         size: file.size,
         mimetype: contentType,
       };

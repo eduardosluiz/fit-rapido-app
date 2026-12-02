@@ -5,6 +5,10 @@ class ApiService {
     return this.request<{ status: 'pending' | 'ready' | 'unavailable'; url?: string }>('/upload/video-thumbnail', { method: 'POST', body: JSON.stringify({ videoUrl }) });
   }
 
+  async prepareVideoThumbnail(videoUrl: string) {
+    return this.request<{ status: 'pending' | 'ready' | 'unavailable'; url?: string }>('/upload/prepare-video-thumbnail', { method: 'POST', body: JSON.stringify({ videoUrl }) });
+  }
+
   async getWorkoutDrafts(type: 'modalidade' | 'treino') {
     return this.request<any[]>(`/workout-drafts/${type}`);
   }
