@@ -1119,6 +1119,11 @@
   object-fit: cover;
 }
 
+.exercise-cover-preview img {
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+}
+
 .media-remove-button {
   font-family: boxicons !important;
 }

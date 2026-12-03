@@ -70,7 +70,7 @@ function CoverEditor({ videoUrl, value, onChange }: Props) {
   };
 
   return <div data-testid="exercise-cover-field" className="space-y-2">
-    <div className="modality-cover-field flex min-h-[120px] items-center justify-center overflow-hidden">
+    <div className="modality-cover-field exercise-cover-preview flex min-h-[120px] items-center justify-center overflow-hidden">
       <FileUpload type="imagem" value={value || automaticCover} onChange={onChange} hideUrlInput />
     </div>
     {crop && <ImageCropper image={crop} aspect={4 / 3} onCropComplete={saveCrop} onCancel={() => setCrop(undefined)} />}
