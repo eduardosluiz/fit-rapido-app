@@ -21,9 +21,10 @@ interface FileUploadProps {
   hideUrlInput?: boolean; 
   compact?: boolean; 
   aspect?: number;
+  onCoverChange?: (url: string) => void;
 }
 
-export function FileUpload({ type, value, onChange, label, accept, error, hideUrlInput = false, compact = false, aspect = 4 / 3 }: FileUploadProps) {
+export function FileUpload({ type, value, onChange, label, accept, error, hideUrlInput = false, compact = false, aspect = 4 / 3, onCoverChange }: FileUploadProps) {
   const reactId = useId();
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -191,7 +192,7 @@ export function FileUpload({ type, value, onChange, label, accept, error, hideUr
         {type === 'video' && preview && <details className="relative mt-1">
           <summary className="cursor-pointer text-xs text-[#c8921a]">Capa</summary>
           <div className="absolute right-0 z-50 w-64 max-w-[80vw] rounded-lg border bg-white p-3 shadow-lg dark:bg-[#171717]">
-            <AutomaticVideoCover videoUrl={preview} />
+            <AutomaticVideoCover videoUrl={preview} onCoverChange={onCoverChange} aspect={aspect} />
           </div>
         </details>}
         {uploading && type === 'video' && <VideoUploadProgress percent={progress} />}
@@ -204,7 +205,7 @@ export function FileUpload({ type, value, onChange, label, accept, error, hideUr
     <div className="space-y-3">
       {cropDialog}
       {adjustCover}
-      {type === 'video' && preview && <AutomaticVideoCover videoUrl={preview} />}
+      {type === 'video' && preview && <AutomaticVideoCover videoUrl={preview} onCoverChange={onCoverChange} aspect={aspect} />}
       {label && (
         <Label className="text-sm font-normal text-foreground">
           {label}

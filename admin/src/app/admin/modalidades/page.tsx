@@ -929,7 +929,7 @@ export default function ModalidadesPage() {
                                         <span className="truncate text-[11px] font-normal text-gray-500">{video.video_url ? 'Vídeo de execução adicionado' : 'Nenhum vídeo selecionado'}</span>
                                       </div>
                                       <div className="flex items-center gap-2 shrink-0">
-                                        <FileUpload type="video" value={video.video_url} onChange={(url) => handleVideoChange(video.originalIndex, 'video_url', url)} hideUrlInput compact />
+                                        <FileUpload type="video" onCoverChange={(url) => handleVideoChange(video.originalIndex, 'imagem_capa_url', url)} value={video.video_url} onChange={(url) => handleVideoChange(video.originalIndex, 'video_url', url)} hideUrlInput compact />
                                         <MediaSelectorPopover
                                           bibliotecaExercicios={bibliotecaExercicios}
                                           selectedValue={video.video_url}
@@ -1070,7 +1070,7 @@ export default function ModalidadesPage() {
                                                   </div>
                                                 </button>
                                               </MediaSelectorPopover>
-                                              <AutomaticVideoCover videoUrl={selectedEx?.video_url} />
+                                              <AutomaticVideoCover videoUrl={selectedEx?.video_url} onCoverChange={(url) => handleSubstitutoInfoChange(video.originalIndex, num as 1 | 2, 'imagem_capa_url', url)} />
                                             </div>
 
                                             <div className="space-y-2">
