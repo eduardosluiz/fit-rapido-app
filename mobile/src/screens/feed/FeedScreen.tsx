@@ -327,14 +327,13 @@ export default function FeedScreen() {
 
   if (loading && receitas.length === 0 && treinos.length === 0) {
     return <AppBackground><SafeAreaView style={styles.container}>
-      <View style={styles.loadingContainer}>
+      <View style={styles.loadingContainer} accessible accessibilityLabel="Carregando conteúdo" accessibilityState={{ busy: true }}>
         <Image
           source={require('../../../assets/loading-logo-f.png')}
           style={styles.loadingLogo}
           resizeMode="contain"
           accessible={false}
         />
-        <Text accessibilityLiveRegion="polite" style={styles.loadingText}>Carregando feed…</Text>
       </View>
     </SafeAreaView></AppBackground>;
   }
@@ -594,13 +593,8 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   loadingLogo: {
-    width: 80,
-    height: 80,
-  },
-  loadingText: {
-    color: colors.primary,
-    marginTop: 12,
-    fontSize: 14,
+    width: 160,
+    height: 160,
   },
   section: {
     marginBottom: mobileSpacing.section,
