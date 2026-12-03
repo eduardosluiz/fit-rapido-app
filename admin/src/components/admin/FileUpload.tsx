@@ -176,6 +176,12 @@ export function FileUpload({ type, value, onChange, label, accept, error, hideUr
             )}
           </Label>
         )}
+        {type === 'video' && preview && <details className="relative mt-1">
+          <summary className="cursor-pointer text-xs text-[#c8921a]">Capa</summary>
+          <div className="absolute right-0 z-50 w-64 max-w-[80vw] rounded-lg border bg-white p-3 shadow-lg dark:bg-[#171717]">
+            <AutomaticVideoCover videoUrl={preview} />
+          </div>
+        </details>}
         {uploading && type === 'video' && <VideoUploadProgress percent={progress} />}
         {displayError && <p className="text-xs text-destructive" role="alert">{displayError}</p>}
       </div>

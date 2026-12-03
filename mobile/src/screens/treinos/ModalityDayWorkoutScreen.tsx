@@ -18,6 +18,8 @@ interface DayWorkoutParams {
   dayLabel: string;
   workoutTitle: string;
   workoutImage?: string;
+  initialExercises?: Treino[];
+  sourceUserId?: string;
   nivel?: 'iniciante' | 'intermediario' | 'avancado';
 }
 
@@ -30,14 +32,17 @@ export default function ModalityDayWorkoutScreen() {
   const navigation = useNavigation();
   const route = useRoute();
   const params = route.params as DayWorkoutParams;
-  const [exercicios, setExercicios] = useState<Treino[]>([]);
-  const [loading, setLoading] = useState(true);
+  const initialExercises = params.sourceUserId === user?.id ? params.initialExercises || [] : [];
+  const [exercicios, setExercicios] = useState<Treino[]>(initialExercises);
+  const [loading, setLoading] = useState(initialExercises.length === 0);
+  const [loadError, setLoadError] = useState(false);
 
   const loadExercises = useCallback(async () => {
     try {
       setLoading(true);
-      const response = await api.getTreinos({ modalidade_id: params.modalityId });
-      const items = Array.isArray(response) ? response : [];
+      setLoadError(false);
+      const response = await api.getModalidadeTreino(params.modalityId);
+      const items = Array.isArray(response?.treinos) ? response.treinos : [];
       setExercicios(items
         .filter((item: Treino) => Number(item.dia_semana) === params.dayIndex)
         .filter((item: Treino) => !params.nivel || item.nivel === params.nivel)
@@ -45,6 +50,7 @@ export default function ModalityDayWorkoutScreen() {
         .sort((a: Treino, b: Treino) => (a.ordem || 0) - (b.ordem || 0)));
     } catch (error) {
       console.error('Erro ao carregar exercícios do dia:', error);
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -84,17 +90,17 @@ export default function ModalityDayWorkoutScreen() {
               <View style={styles.heroMeta}>
                 {totalMinutes > 0 && <Text style={styles.heroMetaText}>◷ {totalMinutes} min</Text>}
                 {!!params.nivel && <Text style={styles.heroMetaText}>◆ {levelLabel(params.nivel)}</Text>}
-                <Text style={styles.heroMetaText}>{exercicios.length} exercícios</Text>
+                <Text style={styles.heroMetaText}>{loading && exercicios.length === 0 ? 'Carregando exercícios…' : `${exercicios.length} exercícios`}</Text>
               </View>
             </View>
           </View>
 
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Exercícios do treino</Text>
-            <Text style={styles.sectionCount}>{exercicios.length}</Text>
+            <Text style={styles.sectionCount}>{loading && exercicios.length === 0 ? '…' : exercicios.length}</Text>
           </View>
 
-          {loading ? <ActivityIndicator color={colors.primary} style={{ marginTop: 30 }} /> : exercicios.map((item, index) => {
+          {loading && exercicios.length === 0 ? <ActivityIndicator color={colors.primary} style={{ marginTop: 30 }} /> : exercicios.map((item, index) => {
             const details = item.exercicios_detalhados?.[0] || {};
             const image = item.imagem_capa_url || item.imagem_url;
             const series = details.series || item.series;
@@ -120,7 +126,11 @@ export default function ModalityDayWorkoutScreen() {
             );
           })}
 
-          {!loading && exercicios.length > 0 && (
+          {!loading && exercicios.length === 0 && <View style={{ padding: 24, alignItems: 'center' }}>
+            <Text style={{ color: colors.primary }}>{loadError ? 'Não foi possível carregar os exercícios.' : 'Nenhum exercício disponível para este dia.'}</Text>
+            {loadError && <TouchableOpacity onPress={loadExercises} style={{ padding: 16 }}><Text style={{ color: colors.primary }}>Tentar novamente</Text></TouchableOpacity>}
+          </View>}
+          {exercicios.length > 0 && (
             <TouchableOpacity style={styles.startButton} onPress={() => openExercise(exercicios[0].id, 1)} activeOpacity={0.85}>
               <Ionicons name="play" size={20} color="#17110a" />
               <Text style={styles.startButtonText}>INICIAR TREINO</Text>

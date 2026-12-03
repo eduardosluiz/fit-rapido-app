@@ -1,0 +1,17 @@
+const {chromium}=require('C:/Users/User/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+(async()=>{const b=await chromium.launch({channel:'msedge',headless:true});try{const p=await b.newPage({viewport:{width:390,height:844}});await p.addInitScript(()=>localStorage.setItem('auth_token','fixture'));let pendingPage,thumbnailCalls=0,modalityCalls=0,dayCalls=0;
+const exercise={id:'e1',titulo:'Prancha',ativa:true,nivel:'iniciante',dia_semana:0,ordem:1,modalidade_id:'m',is_free:false,video_url:'https://media.example/storage/v1/object/public/treinos/exercicios/test.mp4'};
+const modality={id:'m',nome:'Academia Teste',ativo:true,tem_nivelamento:true,configuracao_dias:{iniciante:{0:{titulo:'Treino Teste'}}}};
+await p.route('https://media.example/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="640" height="360" fill="#be973c"/></svg>'}));
+await p.route('https://backend.daipohlmann.com.br/**',async r=>{const u=new URL(r.request().url());let d=[];
+if(u.pathname==='/auth/profile')d={id:'fixture',nome:'Teste',subscription_tier:'premium_fit',role:'user'};
+if(u.pathname.includes('subscription'))d={tier:'premium_fit',active:true};
+if(u.pathname==='/receitas'){if(u.searchParams.get('page')==='2'){pendingPage=r;return;}d={data:[{id:'r1',titulo:'Receita imediata',ativa:true,is_free:true}],totalPages:2};}
+if(u.pathname==='/treinos-modalidades')d=[modality];if(u.pathname==='/treinos-modalidades/m'){modalityCalls++;d={...modality,treinos:[exercise]};}
+if(u.pathname==='/treinos'&&u.searchParams.has('modalidade_id')){dayCalls++;await new Promise(r=>setTimeout(r,5000));}if(u.pathname==='/treinos')d=u.searchParams.has('modalidade_id')?[exercise]:{data:[],totalPages:1};if(u.pathname==='/treinos/e1')d=exercise;
+if(u.pathname==='/upload/video-thumbnail'){thumbnailCalls++;d={status:'unavailable'};}
+await r.fulfill({status:200,contentType:'application/json',body:JSON.stringify(d)});});
+await p.goto('http://localhost:8081');await p.getByText('Receita imediata',{exact:true}).waitFor({timeout:90000});if(!pendingPage)throw Error('expected background page');console.log('PASS feed appears before page 2 completes');await p.screenshot({path:'scratch/feed-progressive.png'});
+await pendingPage.fulfill({contentType:'application/json',body:JSON.stringify({data:[{id:'r2',titulo:'Receita antiga',ativa:true,is_free:true}],totalPages:2})});await p.getByText('Receita antiga',{exact:true}).waitFor();console.log('PASS older items remain accessible');
+await p.getByText('Treinos',{exact:true}).last().click();await p.getByText('Academia Teste',{exact:true}).click();await p.getByText('Treino Teste',{exact:true}).click();await p.getByText('Prancha',{exact:true}).waitFor({timeout:2000});if(dayCalls!==0||modalityCalls!==1)throw Error('Repeated day request');console.log('PASS day visible from existing data without second fetch');await p.getByText('Prancha',{exact:true}).click();await p.getByLabel('Capa padrão do exercício').waitFor();if((await p.locator('body').innerText()).includes('Prévia indisponível'))throw Error('Unwanted message');if(thumbnailCalls!==1)throw Error('preview not deduplicated');await p.screenshot({path:'scratch/exercise-auto-cover.png'});console.log('PASS automatic cover without a manual image');
+}finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});

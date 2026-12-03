@@ -365,6 +365,8 @@ export default function ModalityWorkoutsScreen() {
       modalityName,
       dayIndex: index,
       dayLabel: diasSemana[index],
+      initialExercises: treinosDoDia,
+      sourceUserId: user?.id,
       workoutTitle: titulo,
       workoutImage: imagem,
       nivel: hasNivelamento ? selectedNivel : undefined,
