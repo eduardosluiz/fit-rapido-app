@@ -469,7 +469,7 @@ const styles = StyleSheet.create({
   titleCopy: { flex: 1 },
   exerciseTitle: { color: '#fff', fontFamily: fonts.bodyMedium, fontSize: 15, lineHeight: 18 },
   exerciseSubtitle: { color: '#c8c5ca', fontFamily: fonts.body, fontSize: 11, marginTop: 3 },
-  mediaContainer: { aspectRatio: 4 / 3, overflow: 'hidden', borderRadius: 5, backgroundColor: '#171719', position: 'relative' },
+  mediaContainer: { aspectRatio: 1, overflow: 'hidden', borderRadius: 5, backgroundColor: '#171719', position: 'relative' },
   videoThumbnail: { width: '100%', height: '100%' },
   mediaFallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   mediaFallbackText: { color: '#8d8990', fontFamily: fonts.body, fontSize: 12, marginTop: 8 },

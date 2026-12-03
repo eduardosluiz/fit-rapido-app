@@ -39,7 +39,7 @@ export default function VideoCover({ cover, video }: { cover?: string; video?: s
     return () => { cancelled = true; clearTimeout(timer); };
   }, [manual, video]);
   const uri = manual || (generated?.video === video ? generated?.url : undefined);
-  return uri ? <Image source={{ uri }} style={StyleSheet.absoluteFillObject} resizeMode="contain" onError={() => {
+  return uri ? <Image source={{ uri }} style={StyleSheet.absoluteFillObject} resizeMode={manual ? 'contain' : 'cover'} onError={() => {
     if (manual) setFailedCover(cover);
     else {
       if (video) { cached.delete(video); void AsyncStorage.removeItem('@video-cover:' + video).catch(() => {}); }
