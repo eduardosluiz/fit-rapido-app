@@ -106,12 +106,6 @@ function PlaybackAttempt({ videoUrl, title, onClose, compatible, retry, tryCompa
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom', 'left', 'right']}>
       <StatusBar barStyle="light-content" backgroundColor="#000" />
-      <View style={styles.header}>
-        <Text style={styles.title} numberOfLines={1}>{title || 'Vídeo'}</Text>
-        {onClose && <TouchableOpacity onPress={onClose} style={styles.closeButtonHeader} hitSlop={4} accessibilityRole="button" accessibilityLabel="Fechar vídeo">
-          <Ionicons name="close" size={22} color="#ffd478" />
-        </TouchableOpacity>}
-      </View>
       <View style={styles.videoContainer}>
         {uri && <Video ref={videoRef} style={styles.video}
           videoStyle={Platform.OS === 'web' ? styles.webVideoElement : undefined}
@@ -137,6 +131,12 @@ function PlaybackAttempt({ videoUrl, title, onClose, compatible, retry, tryCompa
             <Text style={styles.loadingText}>Carregando vídeo...</Text>
           </View>
         </View>}
+        <View style={styles.header} pointerEvents="box-none">
+          <Text style={styles.title} numberOfLines={1}>{title || 'Vídeo'}</Text>
+          {onClose && <TouchableOpacity onPress={onClose} style={styles.closeButtonHeader} accessibilityRole="button" accessibilityLabel="Fechar vídeo">
+            <Ionicons name="close" size={22} color="#ffd478" />
+          </TouchableOpacity>}
+        </View>
       </View>
     </SafeAreaView>
   );
@@ -148,14 +148,16 @@ const styles = StyleSheet.create({
     backgroundColor: '#000000',
   },
   header: {
+    position: 'absolute',
+    top: 4,
+    left: 0,
+    right: 0,
     flexDirection: 'row',
     alignItems: 'center',
     paddingLeft: 16,
     paddingRight: 4,
     gap: 8,
     height: 48,
-    flexShrink: 0,
-    backgroundColor: '#171719',
     zIndex: 100,
   },
   title: {
@@ -164,17 +166,22 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600',
     color: '#ffffff',
+    textShadowColor: '#000000',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 4,
   },
   closeButtonHeader: {
     width: 44,
     height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(0,0,0,0.65)',
     justifyContent: 'center',
     alignItems: 'center',
   },
   videoContainer: {
     flex: 1,
     minHeight: 0,
-    backgroundColor: '#171719',
+    backgroundColor: '#000000',
     overflow: 'hidden',
   },
   video: {
@@ -183,7 +190,7 @@ const styles = StyleSheet.create({
   webVideoElement: {
     width: '100%',
     height: '100%',
-    backgroundColor: '#171719',
+    backgroundColor: '#000000',
   },
   loadingOverlay: {
     position: 'absolute',
