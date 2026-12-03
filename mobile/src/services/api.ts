@@ -135,17 +135,24 @@ export interface Treino {
 
 class ApiService {
   private references = new ReferenceCache();
-  private feedCatalog = new ReferenceCache();
+  private catalog = new ReferenceCache();
 
-  clearFeedCache() { this.feedCatalog.clear(); }
+  clearCatalogCache() { this.catalog.clear(); }
+  clearFeedCache() { this.clearCatalogCache(); }
 
-  async getFeedPage(kind: 'recipes' | 'workouts', page: number) {
+  private async catalogRequest<T>(endpoint: string): Promise<T> {
     const token = await AsyncStorage.getItem('auth_token');
-    return this.feedCatalog.get(token, kind + ':' + page, () => kind === 'recipes'
-      ? this.getReceitas({ page, limit: 100 })
-      : this.getTreinos({ apenasAvulsos: true, page, limit: 100 }), 60_000);
+    const [path, query] = endpoint.split('?');
+    const params = new URLSearchParams(query);
+    params.sort();
+    const key = path + (params.size ? '?' + params.toString() : '');
+    return this.catalog.get(token, key, () => this.request<T>(endpoint));
   }
 
+  async getFeedPage(kind: 'recipes' | 'workouts', page: number) {
+    return kind === 'recipes' ? this.getReceitas({ page, limit: 100 })
+      : this.getTreinos({ apenasAvulsos: true, page, limit: 100 });
+  }
   private async reference<T>(endpoint: string): Promise<T> {
     const token = await AsyncStorage.getItem('auth_token');
     return this.references.get(token, endpoint, () => this.request<T>(endpoint));
@@ -173,6 +180,8 @@ class ApiService {
       
       if (response.status === 401) {
         if (!endpoint.includes('/auth/login')) {
+          this.clearCatalogCache();
+          this.references.clear();
           await AsyncStorage.removeItem('auth_token');
           if (Platform.OS === 'web') {
             window.location.href = '/login';
@@ -283,7 +292,7 @@ class ApiService {
       }
     }
     const query = params ? `?${new URLSearchParams(params).toString()}` : '';
-    return this.request<any>(`/receitas${query}`);
+    return this.catalogRequest<any>(`/receitas${query}`);
   }
   
   async getReceita(id: string) { return this.request<Receita>(`/receitas/${id}`); }
@@ -298,7 +307,7 @@ class ApiService {
 
   async getGlossario() {
     try {
-      return await this.request<any[]>('/glossario');
+      return await this.reference<any[]>('/glossario');
     } catch (e) {
       return [];
     }
@@ -307,7 +316,7 @@ class ApiService {
   async getTreinos(params?: any) {
     try {
       const query = params ? `?${new URLSearchParams(params).toString()}` : '';
-      return await this.request<any>(`/treinos${query}`);
+      return await this.catalogRequest<any>(`/treinos${query}`);
     } catch (e) {
       return params?.page ? { data: [], totalPages: 0 } : [];
     }
@@ -317,7 +326,7 @@ class ApiService {
   
   async getModalidadesTreinos() { 
     try {
-      return await this.request<any[]>('/treinos-modalidades?summary=true');
+      return await this.catalogRequest<any[]>('/treinos-modalidades?summary=true');
     } catch (e) {
       return [];
     }
@@ -338,7 +347,7 @@ class ApiService {
   async getExerciciosBiblioteca(params?: any) {
     try {
       const query = params ? `?${new URLSearchParams(params).toString()}` : '';
-      return await this.request<any>(`/exercicios-biblioteca${query}`);
+      return await this.catalogRequest<any>(`/exercicios-biblioteca${query}`);
     } catch (e) {
       return { data: [] };
     }
@@ -376,6 +385,7 @@ class ApiService {
   }
 
   async addFavorito(tipo: string, itemId: string) {
+    this.clearCatalogCache();
     return this.request<any>('/favoritos', {
       method: 'POST',
       body: JSON.stringify({ item_id: itemId, tipo }),
@@ -383,6 +393,7 @@ class ApiService {
   }
 
   async removeFavorito(tipo: string, itemId: string) {
+    this.clearCatalogCache();
     return this.request<void>(`/favoritos/${tipo}/${itemId}`, {
       method: 'DELETE',
     });

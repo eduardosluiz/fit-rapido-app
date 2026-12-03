@@ -63,6 +63,7 @@ export default function ReceitasScreen() {
   const [receitasRapidas, setReceitasRapidas] = useState<Receita[]>([]);
   const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [searchText, setSearchText] = useState(params?.searchQuery || '');
   const [selectedCategoria, setSelectedCategoria] = useState<string | null>(params?.categoriaId || null);
@@ -584,6 +585,12 @@ export default function ReceitasScreen() {
     <AppBackground>
       <SafeAreaView style={styles.container}>
         <FlatList
+          refreshing={refreshing}
+          onRefresh={() => {
+            api.clearCatalogCache();
+            setRefreshing(true);
+            void loadReceitas(searchText, 1).finally(() => setRefreshing(false));
+          }}
           ref={flatListRef}
           key="grid-2-columns"
           data={displayReceitas}

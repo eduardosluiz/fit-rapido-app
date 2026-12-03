@@ -47,6 +47,7 @@ export default function TreinosScreen() {
   const [treinos, setTreinos] = useState<Treino[]>([]);
   const [modalidades, setModalidades] = useState<Modalidade[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [searchText, setSearchText] = useState('');
   const [buscaAvancadaVisible, setBuscaAvancadaVisible] = useState(false);
   const [filtrosBusca, setFiltrosBusca] = useState<BuscaFiltersTreino>({});
@@ -357,6 +358,12 @@ export default function TreinosScreen() {
     <AppBackground>
       <SafeAreaView style={styles.container}>
         <FlatList
+          refreshing={refreshing}
+          onRefresh={() => {
+            api.clearCatalogCache();
+            setRefreshing(true);
+            void loadTreinos(searchText, 1).finally(() => setRefreshing(false));
+          }}
           key="grid-2-treinos"
           data={displayedWorkouts}
           keyExtractor={item => `grid-${item.id}`}
