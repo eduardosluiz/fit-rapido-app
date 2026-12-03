@@ -17,7 +17,6 @@ import { canAccessRecipeContent } from '../../utils/recipeAccess';
 import { canAccessWorkoutContent } from '../../utils/workoutAccess';
 import { api, Banner, Receita, Treino, getImageUrl } from '../../services/api';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import ScreenBanner from '../../components/ScreenBanner';
 import BuscaAvancada, { BuscaFilters } from '../../components/BuscaAvancada';
 import { Ionicons, FontAwesome5, MaterialCommunityIcons } from '@expo/vector-icons';
 import colors, { mobileSpacing } from '../../constants/colors';
@@ -64,6 +63,7 @@ export default function FeedScreen() {
   const [treinos, setTreinos] = useState<Treino[]>([]);
   const [ultimaNotificacao, setUltimaNotificacao] = useState<Notification | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [buscaAvancadaVisible, setBuscaAvancadaVisible] = useState(false);
   const [categorias, setCategorias] = useState<any[]>([]);
@@ -155,32 +155,18 @@ export default function FeedScreen() {
     const current = () => request === feedRequest.current;
     try {
       setLoading(true);
+      setLoadError(false);
       const notificationsRequest = api.getNotificationHistory().catch(() => []);
       const categoriesRequest = api.getCategorias().catch(() => []);
       
-      const [bannersData, receitasResp, treinosResp] = await Promise.all([
+      await Promise.all([
         api.getBanners().then(data => { if (current()) setBanners(Array.isArray(data) ? data : []); return data; }).catch(() => []),
-        loadFeedCatalog<Receita>((page) => api.getReceitas({ page, limit: 100 }), items => { if (current()) { setReceitas(items.filter(r => r && r.ativa)); setLoading(false); } }),
-        loadFeedCatalog<Treino>((page) => api.getTreinos({ apenasAvulsos: true, page, limit: 100 }), items => { if (current()) setTreinos(items.filter(t => t && t.ativa && !t.modalidade_id && !t.modalidade)); }).catch(() => []),
+        loadFeedCatalog<Receita>((page) => api.getReceitas({ page, limit: 100 }), items => { if (current()) { setReceitas(items.filter(r => r && r.ativa)); } }).catch(() => { if (current()) setLoadError(true); return []; }),
+        loadFeedCatalog<Treino>((page) => api.getTreinos({ apenasAvulsos: true, page, limit: 100 }), items => { if (current()) setTreinos(items.filter(t => t && t.ativa && !t.modalidade_id && !t.modalidade)); }).catch(() => { if (current()) setLoadError(true); return []; }),
       ]);
 
 
       if (!current()) return;
-      const receitasData = receitasResp;
-      const treinosData = treinosResp;
-
-      const safeReceitasData = Array.isArray(receitasData) ? receitasData : [];
-      const safeTreinosData = Array.isArray(treinosData) ? treinosData : [];
-
-      const receitasOrdenadas = safeReceitasData
-        .filter((r) => r && r.ativa);
-
-      const treinosOrdenados = safeTreinosData
-        .filter((t) => t && t.ativa && !t.modalidade_id && !t.modalidade);
-
-      setBanners(Array.isArray(bannersData) ? bannersData : []);
-      setReceitas(receitasOrdenadas);
-      setTreinos(treinosOrdenados);
       setLoading(false);
       setRefreshing(false);
       const notificacoesData = await notificationsRequest;
@@ -207,6 +193,7 @@ export default function FeedScreen() {
       }
     } catch (error) {
       console.error('Erro ao carregar feed:', error);
+      if (current()) setLoadError(true);
     } finally {
       if (current()) { setLoading(false); setRefreshing(false); }
     }
@@ -338,6 +325,15 @@ export default function FeedScreen() {
     );
   };
 
+  if (loading && receitas.length === 0 && treinos.length === 0) {
+    return <AppBackground><SafeAreaView style={styles.container}>
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color={colors.primary} />
+        <Text accessibilityLiveRegion="polite" style={styles.loadingText}>Carregando feed…</Text>
+      </View>
+    </SafeAreaView></AppBackground>;
+  }
+
   return (
     <AppBackground>
       <SafeAreaView style={styles.container}>
@@ -347,10 +343,8 @@ export default function FeedScreen() {
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
           showsVerticalScrollIndicator={false}
         >
-          {loading && <Text accessibilityLiveRegion="polite" style={styles.loadingText}>Atualizando receitas e treinos…</Text>}
           {/* Banner Container movido para dentro do ScrollView para rolar junto com a página */}
-          <View style={styles.bannerContainer}>
-            {banners.length > 0 ? (
+          {banners.length > 0 && <View style={styles.bannerContainer}>
               <ScrollView
                 ref={scrollViewRef}
                 horizontal
@@ -364,18 +358,7 @@ export default function FeedScreen() {
               >
                 {banners.map((b, i) => renderBannerItem(b, i))}
               </ScrollView>
-            ) : (
-              <>
-                <ScreenBanner defaultImage={require('../../../assets/banners/bannerinicial.jpg')} />
-                <View style={styles.titleOverlay}>
-                  <View style={styles.titleContainer}>
-                    <Text style={styles.headerTitle}>Fit & Rápido</Text>
-                    <View style={styles.titleUnderline} />
-                  </View>
-                </View>
-              </>
-            )}
-          </View>
+          </View>}
 
           {/* Seção de Acesso Rápido */}
           <View style={styles.quickAccessSection}>
@@ -415,11 +398,13 @@ export default function FeedScreen() {
           ))}
 
           {/* Mensagem quando não há conteúdo */}
-          {receitas.length === 0 && treinos.length === 0 && (
+          {!loading && receitas.length === 0 && treinos.length === 0 && (
             <View style={styles.emptyContainer}>
-              <Text style={styles.emptyIcon}>📭</Text>
-              <Text style={styles.emptyText}>Nenhuma atualização no momento</Text>
-              <Text style={styles.emptySubtext}>Novas receitas e treinos aparecerão aqui</Text>
+              <Text style={styles.emptyText}>{loadError ? 'Não foi possível carregar o feed' : 'Nenhum conteúdo disponível no momento'}</Text>
+              <Text style={styles.emptySubtext}>{loadError ? 'Verifique sua conexão e tente novamente.' : 'As receitas e os treinos aparecerão aqui quando estiverem disponíveis.'}</Text>
+              <TouchableOpacity onPress={loadFeed} accessibilityRole="button" style={{ padding: 16 }}>
+                <Text style={styles.seeAllText}>Tentar novamente</Text>
+              </TouchableOpacity>
             </View>
           )}
         </ScrollView>
