@@ -161,8 +161,8 @@ export default function FeedScreen() {
       
       await Promise.all([
         api.getBanners().then(data => { if (current()) setBanners(Array.isArray(data) ? data : []); return data; }).catch(() => []),
-        loadFeedCatalog<Receita>((page) => api.getReceitas({ page, limit: 100 }), items => { if (current()) { setReceitas(items.filter(r => r && r.ativa)); } }).catch(() => { if (current()) setLoadError(true); return []; }),
-        loadFeedCatalog<Treino>((page) => api.getTreinos({ apenasAvulsos: true, page, limit: 100 }), items => { if (current()) setTreinos(items.filter(t => t && t.ativa && !t.modalidade_id && !t.modalidade)); }).catch(() => { if (current()) setLoadError(true); return []; }),
+        loadFeedCatalog<Receita>((page) => api.getFeedPage('recipes', page), items => { if (current()) { setReceitas(items.filter(r => r && r.ativa)); } }).catch(() => { if (current()) setLoadError(true); return []; }),
+        loadFeedCatalog<Treino>((page) => api.getFeedPage('workouts', page), items => { if (current()) setTreinos(items.filter(t => t && t.ativa && !t.modalidade_id && !t.modalidade)); }).catch(() => { if (current()) setLoadError(true); return []; }),
       ]);
 
 
@@ -197,7 +197,7 @@ export default function FeedScreen() {
     } finally {
       if (current()) { setLoading(false); setRefreshing(false); }
     }
-  }, [user?.subscription_tier]);
+  }, [user?.id, user?.subscription_tier]);
 
   useEffect(() => {
     loadFeed();
@@ -234,6 +234,7 @@ export default function FeedScreen() {
   }, [currentBannerIndex, banners.length]);
 
   const onRefresh = useCallback(() => {
+    api.clearFeedCache();
     setRefreshing(true);
     loadFeed();
   }, [loadFeed]);
@@ -589,7 +590,7 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   loadingText: {
-    color: '#999',
+    color: colors.primary,
     marginTop: 12,
     fontSize: 14,
   },

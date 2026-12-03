@@ -135,6 +135,17 @@ export interface Treino {
 
 class ApiService {
   private references = new ReferenceCache();
+  private feedCatalog = new ReferenceCache();
+
+  clearFeedCache() { this.feedCatalog.clear(); }
+
+  async getFeedPage(kind: 'recipes' | 'workouts', page: number) {
+    const token = await AsyncStorage.getItem('auth_token');
+    return this.feedCatalog.get(token, kind + ':' + page, () => kind === 'recipes'
+      ? this.getReceitas({ page, limit: 100 })
+      : this.getTreinos({ apenasAvulsos: true, page, limit: 100 }), 60_000);
+  }
+
   private async reference<T>(endpoint: string): Promise<T> {
     const token = await AsyncStorage.getItem('auth_token');
     return this.references.get(token, endpoint, () => this.request<T>(endpoint));
@@ -226,6 +237,7 @@ class ApiService {
 
   async logout() {
     this.references.clear();
+    this.clearFeedCache();
     await AsyncStorage.removeItem('auth_token');
   }
 

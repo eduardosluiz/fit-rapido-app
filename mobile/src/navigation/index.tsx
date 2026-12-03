@@ -207,7 +207,7 @@ function TabsNavigator() {
               routes: state.routes.map(item => item.key !== route.key ? item : {
                 ...item,
                 params: undefined,
-                ...(root ? { state: { index: 0, routes: [{ name: root, params: { resetFiltersKey: Date.now() } }] } } : {}),
+                ...(root ? { state: { index: 0, routes: [{ ...(item.state?.routes.find(child => child.name === root) || { name: root }), params: { resetFiltersKey: Date.now() } }] } } : {}),
               }),
             }),
             target: state.key,
