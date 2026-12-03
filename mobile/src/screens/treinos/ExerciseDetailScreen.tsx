@@ -295,7 +295,7 @@ export default function ExerciseDetailScreen() {
 
             <TouchableOpacity
               style={styles.mediaContainer}
-              activeOpacity={0.9}
+              activeOpacity={1}
               onPress={() => {
                 if (!display.video_url) return;
                 setPlayerVideo({ url: display.video_url, title: `${display.titulo} — execução` });
@@ -310,7 +310,7 @@ export default function ExerciseDetailScreen() {
                   <Text style={styles.mediaFallbackText}>Sem vídeo de execução cadastrado</Text>
                 </View>
               )}
-              {display.video_url && <View pointerEvents="none" style={styles.playOverlay}><View style={styles.playCircle}><Ionicons name="play" size={30} color="#fff" style={{ marginLeft: 3 }} /></View></View>}
+              {display.video_url && <View pointerEvents="none" style={styles.playOverlay}><View style={styles.playCircle}><Ionicons name="play" size={24} color="#171719" style={{ marginLeft: 3 }} /></View></View>}
             </TouchableOpacity>
 
             <View style={styles.infoStrip}>
@@ -356,7 +356,7 @@ export default function ExerciseDetailScreen() {
               {activeTab === 'explanation' && (
                 <TouchableOpacity
                   style={styles.mediaContainer}
-                  activeOpacity={0.9}
+                  activeOpacity={1}
                   onPress={() => {
                     if (!display.video_explicativo_url) return;
                     setPlayerVideo({ url: display.video_explicativo_url, title: `${display.titulo} — explicativo` });
@@ -371,7 +371,7 @@ export default function ExerciseDetailScreen() {
                       <Text style={styles.mediaFallbackText}>Sem vídeo cadastrado</Text>
                     </View>
                   )}
-                  {selectedVideoUrl && <View pointerEvents="none" style={styles.playOverlay}><View style={styles.playCircle}><Ionicons name="play" size={30} color="#fff" style={{ marginLeft: 3 }} /></View></View>}
+                  {selectedVideoUrl && <View pointerEvents="none" style={styles.playOverlay}><View style={styles.playCircle}><Ionicons name="play" size={24} color="#171719" style={{ marginLeft: 3 }} /></View></View>}
                 </TouchableOpacity>
               )}
 
@@ -474,7 +474,7 @@ const styles = StyleSheet.create({
   mediaFallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   mediaFallbackText: { color: '#8d8990', fontFamily: fonts.body, fontSize: 12, marginTop: 8 },
   playOverlay: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
-  playCircle: { width: 64, height: 64, borderRadius: 32, borderWidth: 1.5, borderColor: colors.primary, backgroundColor: 'rgba(0,0,0,0.42)', alignItems: 'center', justifyContent: 'center' },
+  playCircle: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   infoStrip: { flexDirection: 'row', minHeight: 82, marginTop: 10, backgroundColor: 'rgba(19,19,21,0.96)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)', borderRadius: 10, paddingVertical: 12 },
   infoItem: { width: '25%', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 },
   infoDivider: { borderRightWidth: 1, borderRightColor: 'rgba(255,255,255,0.09)' },
