@@ -35,6 +35,8 @@ function PlaybackAttempt({ videoUrl, title, onClose, compatible, retry, tryCompa
   const alive = useRef(true);
   const failed = useRef(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [waitingForWebPlay, setWaitingForWebPlay] = useState(false);
+  const [showWebPlay, setShowWebPlay] = useState(false);
   const [error, setError] = useState<ReturnType<typeof videoFailure> | null>(null);
   const uri = normalizeVideoUrl(videoUrl, API_URL);
 
@@ -58,13 +60,28 @@ function PlaybackAttempt({ videoUrl, title, onClose, compatible, retry, tryCompa
     return () => clearTimeout(timer);
   }, [uri, isLoading]);
 
+  useEffect(() => {
+    if (!waitingForWebPlay) {
+      setShowWebPlay(false);
+      return;
+    }
+    const timer = setTimeout(() => setShowWebPlay(true), 1000);
+    return () => clearTimeout(timer);
+  }, [waitingForWebPlay]);
+
   const handleStatus = (status: AVPlaybackStatus) => {
     if (!alive.current || failed.current) return;
     if (!status.isLoaded) {
       if (status.error) fail(status.error);
       return;
     }
-    setIsLoading(status.isBuffering);
+    if (Platform.OS === 'web') {
+      const hasMetadata = (status.durationMillis ?? 0) > 0;
+      setWaitingForWebPlay(hasMetadata && !status.isPlaying && status.positionMillis === 0);
+      setIsLoading(!hasMetadata || status.isBuffering);
+    } else {
+      setIsLoading(status.isBuffering);
+    }
     // The parent modal is already full-screen; keep one native player.
 
   };
@@ -105,6 +122,18 @@ function PlaybackAttempt({ videoUrl, title, onClose, compatible, retry, tryCompa
             isLooping={false} shouldPlay useNativeControls
             onPlaybackStatusUpdate={handleStatus} onError={fail} />}
         </View>
+        {showWebPlay && waitingForWebPlay && <View style={styles.loadingOverlay} pointerEvents="box-none">
+          <TouchableOpacity style={styles.closeButton} accessibilityRole="button" onPress={async () => {
+            try {
+              const status = await videoRef.current?.playAsync();
+              if (status) handleStatus(status);
+            } catch (reason) {
+              fail(reason instanceof Error ? reason.message : String(reason));
+            }
+          }}>
+            <Text style={styles.closeButtonText}>Reproduzir vídeo</Text>
+          </TouchableOpacity>
+        </View>}
         {isLoading && <View style={styles.loadingOverlay} pointerEvents="none">
           <View style={styles.loadingBadge}>
             <ActivityIndicator size="large" color="#c8921a" />
