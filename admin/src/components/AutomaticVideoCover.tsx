@@ -4,7 +4,7 @@ import { api } from '@/lib/api';
 import { uploadImagem } from '@/lib/upload';
 import { ImageCropper } from './admin/ImageCropper';
 
-export function AutomaticVideoCover({ videoUrl, onCoverChange, aspect = 4 / 3 }: { videoUrl?: string; onCoverChange?: (url: string) => void; aspect?: number }) {
+export function AutomaticVideoCover({ videoUrl, onCoverChange, aspect = 4 / 3, controlsOnly = false, coverValue }: { videoUrl?: string; onCoverChange?: (url: string) => void; aspect?: number; controlsOnly?: boolean; coverValue?: string }) {
   const [cropImage, setCropImage] = useState<string>();
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string>();
@@ -32,6 +32,7 @@ export function AutomaticVideoCover({ videoUrl, onCoverChange, aspect = 4 / 3 }:
         const data = prepare ? await api.prepareVideoThumbnail(videoUrl) : await api.getVideoThumbnail(videoUrl);
         if (cancelled) return;
         setResult({ video: videoUrl, ...data });
+        if (data.status === 'ready' && data.url && generate?.video === videoUrl && onCoverChange) setCropImage(data.url);
         if (data.status === 'pending') {
           if (++attempts < 100) timer = setTimeout(() => void poll(), 3000);
           else { setResult({ video: videoUrl, status: 'unavailable' }); setMessage('A geração está demorando mais que o esperado. Tente consultar novamente em instantes.'); }
@@ -44,6 +45,18 @@ export function AutomaticVideoCover({ videoUrl, onCoverChange, aspect = 4 / 3 }:
   if (!videoUrl) return null;
   const current = result?.video === videoUrl ? result : undefined;
   const busy = !current || ['loading', 'pending'].includes(current.status);
+  const generateCover = () => {
+    setMessage(undefined);
+    if (current?.url) setCropImage(current.url);
+    else setGenerate(previous => ({ video: videoUrl, attempt: (previous?.attempt || 0) + 1 }));
+  };
+  if (controlsOnly) return <div className="mt-2 text-center text-xs text-gray-500" aria-busy={busy || saving}>
+    {cropImage && <ImageCropper image={cropImage} aspect={aspect} onCropComplete={saveCrop} onCancel={() => setCropImage(undefined)} />}
+    {message && <p role="status" className="mb-2">{message}</p>}
+    <button type="button" disabled={busy || saving} className="rounded border border-[#c8921a] px-3 py-2 text-[#c8921a] disabled:opacity-50" onClick={generateCover}>
+      {saving ? 'Salvando capa…' : busy ? (current?.status === 'pending' ? 'Gerando capa…' : 'Consultando capa…') : coverValue ? 'Gerar nova capa do vídeo' : 'Gerar capa do vídeo'}
+    </button>
+  </div>;
   return <div className="mt-2 text-center text-xs text-gray-500" aria-busy={busy || saving}>
     {cropImage && <ImageCropper image={cropImage} aspect={aspect} onCropComplete={saveCrop} onCancel={() => setCropImage(undefined)} />}
     {message && <p role="status" className="mb-2">{message}</p>}
