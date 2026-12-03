@@ -99,6 +99,7 @@ function PlaybackAttempt({ videoUrl, title, onClose, compatible, retry, tryCompa
       <View style={styles.videoContainer}>
         <View style={styles.videoWrapper}>
           {uri && <Video ref={videoRef} style={styles.video}
+            videoStyle={Platform.OS === 'web' ? styles.webVideoElement : undefined}
             source={{ uri }} resizeMode={ResizeMode.CONTAIN}
             status={Platform.OS === 'android' ? { androidImplementation: compatible ? 'MediaPlayer' : 'ExoPlayer' } : undefined}
             isLooping={false} shouldPlay useNativeControls
@@ -166,13 +167,11 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
     backgroundColor: '#000000',
-    ...Platform.select({
-      web: {
-        objectFit: 'contain',
-        // Garante que o elemento de vídeo no DOM tenha as propriedades certas
-        flex: 1,
-      }
-    })
+  },
+  webVideoElement: {
+    width: '100%',
+    height: '100%',
+    backgroundColor: '#000000',
   },
   loadingOverlay: {
     position: 'absolute',
