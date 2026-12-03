@@ -115,10 +115,21 @@ export function FileUpload({ type, value, onChange, label, accept, error, hideUr
   const displayError = error || uploadError;
   const fileInputId = `file-upload-${type}-${reactId}`;
 
+  const cancelCrop = () => {
+    setSelectedImage(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+  const cropDialog = selectedImage ? <ImageCropper image={selectedImage}
+    onCropComplete={onCropComplete} onCancel={cancelCrop} aspect={aspect} /> : null;
+  const adjustCover = type === 'imagem' && preview ? <button type="button" disabled={uploading}
+    className="mt-2 block rounded border border-[#c8921a] px-3 py-2 text-xs text-[#c8921a] disabled:opacity-50"
+    onClick={() => { setOriginalFile(null); setSelectedImage(getMediaUrl(preview)); }}>Ajustar capa</button> : null;
+
   // Modo compacto: apenas botão pequeno
   if (compact) {
     return (
       <div className="relative">
+        {cropDialog}
         <input
           ref={fileInputRef}
           type="file"
@@ -176,6 +187,7 @@ export function FileUpload({ type, value, onChange, label, accept, error, hideUr
             )}
           </Label>
         )}
+        {adjustCover}
         {type === 'video' && preview && <details className="relative mt-1">
           <summary className="cursor-pointer text-xs text-[#c8921a]">Capa</summary>
           <div className="absolute right-0 z-50 w-64 max-w-[80vw] rounded-lg border bg-white p-3 shadow-lg dark:bg-[#171717]">
@@ -190,14 +202,8 @@ export function FileUpload({ type, value, onChange, label, accept, error, hideUr
 
   return (
     <div className="space-y-3">
-      {selectedImage && (
-        <ImageCropper
-          image={selectedImage}
-          onCropComplete={onCropComplete}
-          onCancel={() => setSelectedImage(null)}
-          aspect={aspect}
-        />
-      )}
+      {cropDialog}
+      {adjustCover}
       {type === 'video' && preview && <AutomaticVideoCover videoUrl={preview} />}
       {label && (
         <Label className="text-sm font-normal text-foreground">

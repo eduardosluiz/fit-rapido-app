@@ -2,6 +2,7 @@
 
 import React, { useState, useCallback } from 'react';
 import Cropper from 'react-easy-crop';
+import { createPortal } from 'react-dom';
 import { getCroppedImg } from '@/lib/cropImage';
 import { Button } from '@/components/ui/button';
 
@@ -13,6 +14,8 @@ interface ImageCropperProps {
 }
 
 export function ImageCropper({ image, onCropComplete, onCancel, aspect = 4 / 3 }: ImageCropperProps) {
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const [crop, setCrop] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
   const [croppedAreaPixels, setCroppedAreaPixels] = useState<any>(null);
@@ -30,18 +33,21 @@ export function ImageCropper({ image, onCropComplete, onCancel, aspect = 4 / 3 }
   }, []);
 
   const handleCrop = async () => {
+    if (!croppedAreaPixels || saving) return;
+    setSaving(true);
+    setError(null);
     try {
       const croppedImage = await getCroppedImg(image, croppedAreaPixels);
       if (croppedImage) {
         onCropComplete(croppedImage);
       }
     } catch (e) {
-      console.error(e);
-    }
+      setError('Não foi possível recortar a imagem. Tente novamente ou envie outra imagem.');
+    } finally { setSaving(false); }
   };
 
-  return (
-    <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-black/95 p-4 pb-12 sm:pb-4">
+  return createPortal(
+    <div role="dialog" aria-modal="true" aria-label="Ajustar capa" className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-black/95 p-4 pb-12 sm:pb-4">
       <div className="relative w-full max-w-4xl h-[55vh] md:h-[70vh] bg-[#111] rounded-xl overflow-hidden border border-[#333]">
         <Cropper
           image={image}
@@ -66,12 +72,13 @@ export function ImageCropper({ image, onCropComplete, onCancel, aspect = 4 / 3 }
             min={1}
             max={3}
             step={0.1}
-            aria-labelledby="Zoom"
+            aria-label="Zoom"
             onChange={(e) => setZoom(Number(e.target.value))}
             className="w-full h-1.5 bg-gray-800 rounded-lg appearance-none cursor-pointer accent-blue-500"
           />
         </div>
 
+        {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
         <div className="flex flex-col sm:flex-row w-full gap-3 sm:gap-4 justify-center">
           <Button
             type="button"
@@ -84,12 +91,13 @@ export function ImageCropper({ image, onCropComplete, onCancel, aspect = 4 / 3 }
           <Button
             type="button"
             onClick={handleCrop}
+            disabled={saving || !croppedAreaPixels}
             className="w-full sm:w-auto px-12 py-3 rounded-md bg-blue-600 text-white text-[11px] font-normal uppercase tracking-widest shadow-sm hover:bg-blue-700 hover:shadow-xl transition-all"
           >
             Confirmar Recorte
           </Button>
         </div>
       </div>
-    </div>
+    </div>, document.body
   );
 }
