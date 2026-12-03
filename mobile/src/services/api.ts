@@ -146,7 +146,7 @@ class ApiService {
     const params = new URLSearchParams(query);
     params.sort();
     const key = path + (params.size ? '?' + params.toString() : '');
-    return this.catalog.get(token, key, () => this.request<T>(endpoint));
+    return this.catalog.get(token, key, () => this.request<T>(endpoint, {}, 15000));
   }
 
   async getFeedPage(kind: 'recipes' | 'workouts', page: number) {
