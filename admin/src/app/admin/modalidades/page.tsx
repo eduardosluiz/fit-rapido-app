@@ -9,7 +9,7 @@ import { Switch } from '@/components/ui/switch';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { MediaSelectorPopover } from '@/components/admin';
 import { FileUpload } from '@/components/admin/FileUpload';
-import { AutomaticVideoCover } from '@/components/AutomaticVideoCover';
+import { ExerciseCoverField } from '@/components/admin/ExerciseCoverField';
 import { toast } from 'react-hot-toast';
 import { 
   Plus, 
@@ -965,15 +965,7 @@ export default function ModalidadesPage() {
 
                                 <div className="lg:col-span-4 space-y-2">
                                   <label className="text-[10px] font-normal uppercase tracking-wide text-gray-500 block text-center">Imagem de Capa (Opcional)</label>
-                                  <div className="modality-cover-field flex min-h-[120px] items-center justify-center overflow-hidden">
-                                    <FileUpload 
-                                      type="imagem" 
-                                      value={video.imagem_capa_url || ''} 
-                                      onChange={(url) => handleVideoChange(video.originalIndex, 'imagem_capa_url', url)} 
-                                      hideUrlInput 
-                                    />
-                                  </div>
-                                  <AutomaticVideoCover controlsOnly videoUrl={video.video_url} coverValue={video.imagem_capa_url} onCoverChange={(url) => handleVideoChange(video.originalIndex, 'imagem_capa_url', url)} />
+                                  <ExerciseCoverField videoUrl={video.video_url} value={video.imagem_capa_url} onChange={(url) => handleVideoChange(video.originalIndex, 'imagem_capa_url', url)} />
                                 </div>
                               </div>
 
@@ -1107,16 +1099,7 @@ export default function ModalidadesPage() {
 
                                           <div className="space-y-2">
                                             <label className="text-[10px] font-normal uppercase tracking-wide text-gray-500 ml-0.5 block text-center">Imagem de Capa do Substituto</label>
-                                            <div className="modality-cover-field flex min-h-[120px] items-center justify-center overflow-hidden">
-                                              <FileUpload 
-                                                type="imagem" 
-                                                value={info.imagem_capa_url || ''} 
-                                                onChange={(url) => handleSubstitutoInfoChange(video.originalIndex, num as 1 | 2, 'imagem_capa_url', url)} 
-                                                compact 
-                                                hideUrlInput 
-                                              />
-                                            </div>
-                                            <AutomaticVideoCover controlsOnly videoUrl={selectedEx?.video_url} coverValue={info.imagem_capa_url} onCoverChange={(url) => handleSubstitutoInfoChange(video.originalIndex, num as 1 | 2, 'imagem_capa_url', url)} />
+                                            <ExerciseCoverField videoUrl={selectedEx?.video_url} value={info.imagem_capa_url} onChange={(url) => handleSubstitutoInfoChange(video.originalIndex, num as 1 | 2, 'imagem_capa_url', url)} />
                                           </div>
                                         </div>
 

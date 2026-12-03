@@ -1,0 +1,20 @@
+const {chromium}=require('C:/Users/User/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+(async()=>{const b=await chromium.launch({channel:'msedge',headless:true});try{const p=await b.newPage({viewport:{width:1280,height:900}});let prepare=0,uploads=0;await p.addInitScript(()=>localStorage.setItem('auth_token','fixture'));const mod={id:'m',nome:'Modalidade de teste',ativo:true,tem_nivelamento:false};const ex={substituto_id_1:'sub',substituto_1_info:{},id:'e',titulo:'Exercício de teste',video_url:'https://media.example/test.mp4',ativa:true,dia_semana:null,nivel:'iniciante'};
+await p.route('**/*',async r=>{const u=new URL(r.request().url());if(u.hostname==='localhost'&&!u.pathname.startsWith('/api-proxy'))return r.continue();if(u.hostname==='media.example')return r.fulfill({headers:{'access-control-allow-origin':'*'},contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="640" height="360" fill="gold"/></svg>'});u.pathname=u.pathname.replace('/api-proxy','');let d=[];if(u.pathname==='/auth/profile')d={id:'fixture',nome:'Admin',role:'admin'};if(u.pathname==='/treinos-modalidades')d=[mod];if(u.pathname.includes('workout-drafts/modalidade/m'))d={payload:{content:mod,treinos:[ex]},revision:0,baseVersion:null};if(u.pathname==='/exercicios-biblioteca')d={items:[{id:'sub',nome:'Substituto',video_url:'https://media.example/sub.mp4'}],total:1};if(u.pathname==='/upload/imagem'){uploads++;d={url:'https://media.example/cropped.jpg'};}if(u.pathname==='/upload/video-thumbnail')d={status:'ready',url:'https://media.example/generated.jpg'};if(u.pathname==='/upload/prepare-video-thumbnail'){prepare++;d={status:'ready',url:'https://media.example/cover.jpg'};}return r.fulfill({contentType:'application/json',body:JSON.stringify(d)});});
+await p.goto('http://localhost:3000/admin/modalidades');await p.getByRole('button',{name:'Editar',exact:true}).click();
+const field=p.getByTestId('exercise-cover-field').last();
+await field.locator('img[src="https://media.example/generated.jpg"]').waitFor();
+if(await field.locator('img').count()!==1)throw Error('Expected one cover preview');
+if(await p.getByText('Capa automática pronta. Uma capa enviada manualmente tem prioridade.',{exact:true}).count())throw Error('Duplicate automatic preview');
+await field.getByRole('button',{name:'Ajustar capa',exact:true}).click();
+await p.getByRole('dialog',{name:'Ajustar capa'}).waitFor();await p.getByRole('slider',{name:'Zoom'}).fill('1.5');await p.getByRole('button',{name:'Confirmar Recorte',exact:true}).click();
+await field.locator('img[src="https://media.example/cropped.jpg"]').waitFor();
+if(uploads!==1||await field.locator('img').count()!==1)throw Error('Crop must replace single preview');
+await field.getByRole('button',{name:'Usar imagem do vídeo',exact:true}).click();
+await p.getByRole('dialog',{name:'Ajustar capa'}).waitFor();await p.getByRole('button',{name:'Confirmar Recorte',exact:true}).click();
+await field.getByText('Capa aplicada. Publique as edições para atualizar o aplicativo.',{exact:true}).waitFor();
+if(uploads!==2||prepare!==0)throw Error('Existing frame should be reused');
+await field.screenshot({path:'scratch/unified-exercise-cover.png'});
+console.log('PASS existing automatic cover and cropped cover share a single field; original frame reopens crop');
+
+}finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});
