@@ -107,21 +107,18 @@ function PlaybackAttempt({ videoUrl, title, onClose, compatible, retry, tryCompa
     <SafeAreaView style={styles.container} edges={['top', 'bottom', 'left', 'right']}>
       <StatusBar barStyle="light-content" backgroundColor="#000" />
       <View style={styles.header}>
-        <View style={{ width: 44 }} />
-        {title && <Text style={styles.title} numberOfLines={1}>{title}</Text>}
-        <TouchableOpacity onPress={onClose} style={styles.closeButtonHeader} hitSlop={8} accessibilityRole="button" accessibilityLabel="Fechar vídeo">
-          <Ionicons name="close" size={28} color="#ffffff" />
-        </TouchableOpacity>
+        <Text style={styles.title} numberOfLines={1}>{title || 'Vídeo'}</Text>
+        {onClose && <TouchableOpacity onPress={onClose} style={styles.closeButtonHeader} hitSlop={4} accessibilityRole="button" accessibilityLabel="Fechar vídeo">
+          <Ionicons name="close" size={22} color="#ffd478" />
+        </TouchableOpacity>}
       </View>
       <View style={styles.videoContainer}>
-        <View style={styles.videoWrapper}>
-          {uri && <Video ref={videoRef} style={styles.video}
-            videoStyle={Platform.OS === 'web' ? styles.webVideoElement : undefined}
-            source={{ uri }} resizeMode={ResizeMode.CONTAIN}
-            status={Platform.OS === 'android' ? { androidImplementation: compatible ? 'MediaPlayer' : 'ExoPlayer' } : undefined}
-            isLooping={false} shouldPlay useNativeControls
-            onPlaybackStatusUpdate={handleStatus} onError={fail} />}
-        </View>
+        {uri && <Video ref={videoRef} style={styles.video}
+          videoStyle={Platform.OS === 'web' ? styles.webVideoElement : undefined}
+          source={{ uri }} resizeMode={ResizeMode.CONTAIN}
+          status={Platform.OS === 'android' ? { androidImplementation: compatible ? 'MediaPlayer' : 'ExoPlayer' } : undefined}
+          isLooping={false} shouldPlay useNativeControls
+          onPlaybackStatusUpdate={handleStatus} onError={fail} />}
         {showWebPlay && waitingForWebPlay && <View style={styles.loadingOverlay} pointerEvents="box-none">
           <TouchableOpacity style={styles.closeButton} accessibilityRole="button" onPress={async () => {
             try {
@@ -152,22 +149,21 @@ const styles = StyleSheet.create({
   },
   header: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    height: 60,
-    backgroundColor: '#000000',
+    paddingLeft: 16,
+    paddingRight: 4,
+    gap: 8,
+    height: 48,
+    flexShrink: 0,
+    backgroundColor: '#171719',
     zIndex: 100,
   },
   title: {
     flex: 1,
-    fontSize: 14,
-    fontWeight: '700',
+    minWidth: 0,
+    fontSize: 15,
+    fontWeight: '600',
     color: '#ffffff',
-    textAlign: 'center',
-    textTransform: 'uppercase',
-    letterSpacing: 1.5,
-    opacity: 0.9,
   },
   closeButtonHeader: {
     width: 44,
@@ -177,30 +173,17 @@ const styles = StyleSheet.create({
   },
   videoContainer: {
     flex: 1,
-    backgroundColor: '#000000',
-    justifyContent: 'center',
-    alignItems: 'center',
-    width: '100%',
-  },
-  videoWrapper: {
-    width: '100%',
-    height: '100%',
-    maxWidth: '100%',
-    maxHeight: '100%',
-    backgroundColor: '#000000',
-    justifyContent: 'center',
-    alignItems: 'center',
+    minHeight: 0,
+    backgroundColor: '#171719',
     overflow: 'hidden',
   },
   video: {
-    width: '100%',
-    height: '100%',
-    backgroundColor: '#000000',
+    ...StyleSheet.absoluteFillObject,
   },
   webVideoElement: {
     width: '100%',
     height: '100%',
-    backgroundColor: '#000000',
+    backgroundColor: '#171719',
   },
   loadingOverlay: {
     position: 'absolute',

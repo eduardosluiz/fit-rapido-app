@@ -277,6 +277,8 @@ export default function ExerciseDetailScreen() {
           <View style={styles.detailFrame}>
             <View style={styles.topBar}>
               <BackButton onPress={() => navigation.goBack()} />
+              <View style={styles.exerciseIndexBox}><Text style={styles.exerciseIndex}>{String(exerciseIndex).padStart(2, '0')}</Text></View>
+              <Text style={styles.exerciseTitle} numberOfLines={1}>{display.titulo}</Text>
               <View style={styles.topActions}>
                 <TouchableOpacity onPress={toggleFavorite} disabled={savingFavorite || !metadataReady} style={styles.iconButton} accessibilityLabel="Favoritar exercício">
                   <Ionicons name={isFavorite ? 'heart' : 'heart-outline'} size={25} color={colors.primary} />
@@ -285,20 +287,14 @@ export default function ExerciseDetailScreen() {
               </View>
             </View>
 
-            <View style={styles.titleRow}>
-              <View style={styles.exerciseIndexBox}><Text style={styles.exerciseIndex}>{String(exerciseIndex).padStart(2, '0')}</Text></View>
-              <View style={styles.titleCopy}>
-                <Text style={styles.exerciseTitle}>{display.titulo}</Text>
-                {!!muscleGroups.length && <Text style={styles.exerciseSubtitle}>{muscleGroups.join(' • ')}</Text>}
-              </View>
-            </View>
+            {!!muscleGroups.length && <Text style={styles.exerciseSubtitle}>{muscleGroups.join(' • ')}</Text>}
 
             <TouchableOpacity
               style={styles.mediaContainer}
               activeOpacity={1}
               onPress={() => {
                 if (!display.video_url) return;
-                setPlayerVideo({ url: display.video_url, title: `${display.titulo} — execução` });
+                setPlayerVideo({ url: display.video_url, title: display.titulo });
                 setShowVideoPlayer(true);
               }}
             >
@@ -460,15 +456,13 @@ const styles = StyleSheet.create({
   emptyText: { color: colors.text, fontFamily: fonts.body, fontSize: 14 },
   page: { paddingHorizontal: 8, paddingTop: 8, paddingBottom: 110 },
   detailFrame: { backgroundColor: 'rgba(8,8,9,0.72)', borderRadius: 14, padding: 13 },
-  topBar: { minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
-  topActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  topBar: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 9 },
+  topActions: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0 },
   iconButton: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center' },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 9, paddingHorizontal: 2 },
-  exerciseIndexBox: { width: 34, height: 34, borderRadius: 7, borderWidth: 1, borderColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  exerciseIndexBox: { width: 30, height: 30, borderRadius: 7, borderWidth: 1, borderColor: colors.primary, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   exerciseIndex: { color: colors.primary, fontFamily: fonts.bodyMedium, fontSize: 13 },
-  titleCopy: { flex: 1 },
-  exerciseTitle: { color: '#fff', fontFamily: fonts.bodyMedium, fontSize: 15, lineHeight: 18 },
-  exerciseSubtitle: { color: '#c8c5ca', fontFamily: fonts.body, fontSize: 11, marginTop: 3 },
+  exerciseTitle: { flex: 1, minWidth: 0, color: '#fff', fontFamily: fonts.bodyMedium, fontSize: 14, lineHeight: 18 },
+  exerciseSubtitle: { color: '#c8c5ca', fontFamily: fonts.body, fontSize: 11, marginBottom: 8 },
   mediaContainer: { aspectRatio: 1, overflow: 'hidden', borderRadius: 5, backgroundColor: '#171719', position: 'relative' },
   videoThumbnail: { width: '100%', height: '100%' },
   mediaFallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
