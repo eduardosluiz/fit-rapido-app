@@ -7,7 +7,6 @@ import {
   RefreshControl,
   TouchableOpacity,
   Image,
-  ActivityIndicator,
   TextInput,
   Dimensions,
 } from 'react-native';
@@ -329,7 +328,12 @@ export default function FeedScreen() {
   if (loading && receitas.length === 0 && treinos.length === 0) {
     return <AppBackground><SafeAreaView style={styles.container}>
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <Image
+          source={require('../../../assets/loading-logo-f.png')}
+          style={styles.loadingLogo}
+          resizeMode="contain"
+          accessible={false}
+        />
         <Text accessibilityLiveRegion="polite" style={styles.loadingText}>Carregando feed…</Text>
       </View>
     </SafeAreaView></AppBackground>;
@@ -588,6 +592,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
+  },
+  loadingLogo: {
+    width: 80,
+    height: 80,
   },
   loadingText: {
     color: colors.primary,
