@@ -107,7 +107,7 @@ function PlaybackAttempt({ videoUrl, title, onClose, compatible, retry, tryCompa
     <SafeAreaView style={styles.container} edges={['top', 'bottom', 'left', 'right']}>
       <StatusBar barStyle="light-content" backgroundColor="#000" />
       <View style={styles.videoContainer}>
-        {uri && <Video ref={videoRef} style={[styles.video, Platform.OS === 'web' && styles.webVideoInset]}
+        {uri && <Video ref={videoRef} style={styles.video}
           videoStyle={Platform.OS === 'web' ? styles.webVideoElement : undefined}
           source={{ uri }} resizeMode={ResizeMode.CONTAIN}
           status={Platform.OS === 'android' ? { androidImplementation: compatible ? 'MediaPlayer' : 'ExoPlayer' } : undefined}
@@ -186,8 +186,7 @@ const styles = StyleSheet.create({
   },
   video: {
     ...StyleSheet.absoluteFillObject,
-  },
-  webVideoInset: {
+    top: 8,
     bottom: 8,
   },
   webVideoElement: {
