@@ -402,7 +402,6 @@ export default function TreinoDetailScreen() {
                   <Image source={{ uri: getImageUrl(treino.video_thumbnail_url || treino.imagem_capa_url || treino.imagem_url) }}
                     style={StyleSheet.absoluteFillObject} resizeMode="cover" onError={() => setPreviewFailed(true)} /> :
                   <Ionicons name="barbell-outline" size={76} color="#655231" />}
-                <LinearGradient colors={['rgba(0,0,0,0.08)', 'rgba(0,0,0,0.65)']} style={StyleSheet.absoluteFillObject} />
                 <View style={styles.videoPlayCircle}><Ionicons name="play" size={28} color="#17130c" style={{ marginLeft: 3 }} /></View>
                 <View style={styles.videoPreviewBadge}><Ionicons name="play-circle-outline" size={14} color="#f4d78b" />
                   <Text style={styles.videoPreviewBadgeText}>TREINE NO SEU RITMO</Text></View>
@@ -437,7 +436,7 @@ const styles = StyleSheet.create({
   videoPreviewCard: { borderRadius: 20, overflow: 'hidden', backgroundColor: '#1c1a16', borderWidth: 1, borderColor: '#54442a' },
   videoPreviewImage: { aspectRatio: 16 / 9, backgroundColor: '#26231d', justifyContent: 'center', alignItems: 'center' },
   videoPlayCircle: { width: 66, height: 66, borderRadius: 33, backgroundColor: '#e7c273', alignItems: 'center', justifyContent: 'center', borderWidth: 4, borderColor: 'rgba(255,255,255,0.3)' },
-  videoPreviewBadge: { position: 'absolute', left: 16, bottom: 14, flexDirection: 'row', gap: 6, alignItems: 'center' },
+  videoPreviewBadge: { backgroundColor: 'rgba(0,0,0,0.7)', padding: 6, borderRadius: 8, position: 'absolute', left: 16, bottom: 14, flexDirection: 'row', gap: 6, alignItems: 'center' },
   videoPreviewBadgeText: { color: '#f4d78b', fontFamily: fonts.bodySemiBold, fontSize: 10, letterSpacing: 1 },
   videoPreviewCopy: { padding: 18, flexDirection: 'row', alignItems: 'center', gap: 14 },
   videoPreviewTitle: { color: '#f4eddf', fontFamily: fonts.bodySemiBold, fontSize: 16 },

@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, StatusBar, Platform } from 'react-native';
 import { Video, ResizeMode, AVPlaybackStatus } from 'expo-av';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { API_URL } from '../services/api';
 import { normalizeVideoUrl, videoFailure } from '../utils/videoPlayback';
@@ -14,7 +14,9 @@ interface VideoPlayerProps {
 
 export default function VideoPlayer(props: VideoPlayerProps) {
   // A new URL gets a fresh player, including loading/error and compatibility state.
-  return <VideoSession key={props.videoUrl} {...props} />;
+  return <SafeAreaProvider initialMetrics={initialWindowMetrics} style={styles.container}>
+    <VideoSession key={props.videoUrl} {...props} />
+  </SafeAreaProvider>;
 }
 
 function VideoSession(props: VideoPlayerProps) {
@@ -85,12 +87,12 @@ function PlaybackAttempt({ videoUrl, title, onClose, compatible, retry, tryCompa
   );
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.container} edges={['top', 'bottom', 'left', 'right']}>
       <StatusBar barStyle="light-content" backgroundColor="#000" />
       <View style={styles.header}>
         <View style={{ width: 44 }} />
         {title && <Text style={styles.title} numberOfLines={1}>{title}</Text>}
-        <TouchableOpacity onPress={onClose} style={styles.closeButtonHeader} accessibilityLabel="Fechar vídeo">
+        <TouchableOpacity onPress={onClose} style={styles.closeButtonHeader} hitSlop={8} accessibilityRole="button" accessibilityLabel="Fechar vídeo">
           <Ionicons name="close" size={28} color="#ffffff" />
         </TouchableOpacity>
       </View>
@@ -103,8 +105,10 @@ function PlaybackAttempt({ videoUrl, title, onClose, compatible, retry, tryCompa
             onPlaybackStatusUpdate={handleStatus} onError={fail} />}
         </View>
         {isLoading && <View style={styles.loadingOverlay} pointerEvents="none">
-          <ActivityIndicator size="large" color="#c8921a" />
-          <Text style={styles.loadingText}>Carregando vídeo...</Text>
+          <View style={styles.loadingBadge}>
+            <ActivityIndicator size="large" color="#c8921a" />
+            <Text style={styles.loadingText}>Carregando vídeo...</Text>
+          </View>
         </View>}
       </View>
     </SafeAreaView>
@@ -178,9 +182,9 @@ const styles = StyleSheet.create({
     bottom: 0,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: 'rgba(0, 0, 0, 0.35)',
     zIndex: 20,
   },
+  loadingBadge: { backgroundColor: 'rgba(0,0,0,0.7)', padding: 20, borderRadius: 16, alignItems: 'center' },
   loadingText: {
     color: '#ffffff',
     marginTop: 16,
